@@ -1,0 +1,232 @@
+<UserControl x:Class="CalvertKS700.Visualization3D.Views.View3DView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hx="http://helix-toolkit.org/wpf/SharpDX"
+             xmlns:vm="clr-namespace:CalvertKS700.Visualization3D.ViewModels"
+             xmlns:local="clr-namespace:CalvertKS700.Visualization3D.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:View3DViewModel, IsDesignTimeCreatable=False}"
+             d:DesignHeight="600" d:DesignWidth="800"
+             FlowDirection="{Binding FlowDirection, RelativeSource={RelativeSource AncestorType=Window}}">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.Defaults.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+            <Style x:Key="ToolBarButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                <Setter Property="Width" Value="36" />
+                <Setter Property="Height" Value="36" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="ToolTipService.InitialShowDelay" Value="500" />
+            </Style>
+
+            <Style x:Key="ComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignComboBox}">
+                <Setter Property="MinWidth" Value="140" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="4,0" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Background="{DynamicResource MaterialDesignCardBackground}" BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="0,0,0,1" Padding="8,4">
+            <ToolBarTray>
+                <ToolBar Style="{DynamicResource MaterialDesignToolBar}" ClipToBounds="False">
+                    <!-- Render Mode -->
+                    <TextBlock Text="{DynamicResource RenderMode}" VerticalAlignment="Center" Margin="8,0,4,0" Style="{StaticResource MaterialDesignBody2TextBlock}" />
+                    <ComboBox Style="{StaticResource ComboBoxStyle}"
+                              ItemsSource="{Binding AvailableRenderModes}"
+                              SelectedItem="{Binding CurrentRenderMode, Mode=TwoWay}"
+                              DisplayMemberPath="."
+                              ToolTip="{DynamicResource RenderModeTooltip}" />
+
+                    <!-- Color Mode -->
+                    <TextBlock Text="{DynamicResource ColorMode}" VerticalAlignment="Center" Margin="16,0,4,0" Style="{StaticResource MaterialDesignBody2TextBlock}" />
+                    <ComboBox Style="{StaticResource ComboBoxStyle}"
+                              ItemsSource="{Binding AvailableColorModes}"
+                              SelectedItem="{Binding CurrentColorMode, Mode=TwoWay}"
+                              DisplayMemberPath="."
+                              ToolTip="{DynamicResource ColorModeTooltip}" />
+
+                    <Separator Style="{StaticResource MaterialDesignToolBarSeparator}" />
+
+                    <!-- Visibility toggles -->
+                    <ToggleButton Style="{StaticResource ToolBarButtonStyle}"
+                                  IsChecked="{Binding ShowGrid, Mode=TwoWay}"
+                                  ToolTip="{DynamicResource ShowGridTooltip}"
+                                  Content="{DynamicResource GridIcon}" />
+                    <ToggleButton Style="{StaticResource ToolBarButtonStyle}"
+                                  IsChecked="{Binding ShowAxes, Mode=TwoWay}"
+                                  ToolTip="{DynamicResource ShowAxesTooltip}"
+                                  Content="{DynamicResource AxesIcon}" />
+                    <ToggleButton Style="{StaticResource ToolBarButtonStyle}"
+                                  IsChecked="{Binding ShowBoundingBox, Mode=TwoWay}"
+                                  ToolTip="{DynamicResource ShowBoundingBoxTooltip}"
+                                  Content="{DynamicResource BoundingBoxIcon}" />
+                    <ToggleButton Style="{StaticResource ToolBarButtonStyle}"
+                                  IsChecked="{Binding ShowAnomalies, Mode=TwoWay}"
+                                  ToolTip="{DynamicResource ShowAnomaliesTooltip}"
+                                  Content="{DynamicResource AnomalyIcon}" />
+
+                    <Separator Style="{StaticResource MaterialDesignToolBarSeparator}" />
+
+                    <!-- Camera Controls -->
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding ResetCameraCommand}"
+                            ToolTip="{DynamicResource ResetCameraTooltip}"
+                            Content="{DynamicResource CameraResetIcon}" />
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding FitToDataCommand}"
+                            ToolTip="{DynamicResource FitToDataTooltip}"
+                            Content="{DynamicResource FitToDataIcon}" />
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding TopViewCommand}"
+                            ToolTip="{DynamicResource TopViewTooltip}"
+                            Content="{DynamicResource TopViewIcon}" />
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding SideViewCommand}"
+                            ToolTip="{DynamicResource SideViewTooltip}"
+                            Content="{DynamicResource SideViewIcon}" />
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding PerspectiveViewCommand}"
+                            ToolTip="{DynamicResource PerspectiveViewTooltip}"
+                            Content="{DynamicResource PerspectiveViewIcon}" />
+
+                    <Separator Style="{StaticResource MaterialDesignToolBarSeparator}" />
+
+                    <!-- Point Size -->
+                    <TextBlock Text="{DynamicResource PointSize}" VerticalAlignment="Center" Margin="8,0,4,0" Style="{StaticResource MaterialDesignBody2TextBlock}" />
+                    <Slider Width="120" Minimum="1" Maximum="20" Value="{Binding PointSize, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+
+                    <!-- Opacity -->
+                    <TextBlock Text="{DynamicResource Opacity}" VerticalAlignment="Center" Margin="16,0,4,0" Style="{StaticResource MaterialDesignBody2TextBlock}" />
+                    <Slider Width="120" Minimum="0.1" Maximum="1.0" Value="{Binding Opacity, Mode=TwoWay}" TickFrequency="0.1" VerticalAlignment="Center" />
+
+                    <Separator Style="{StaticResource MaterialDesignToolBarSeparator}" />
+
+                    <!-- Export -->
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding ExportImageCommand}"
+                            ToolTip="{DynamicResource ExportImageTooltip}"
+                            Content="{DynamicResource ExportImageIcon}" />
+                    <Button Style="{StaticResource ToolBarButtonStyle}"
+                            Command="{Binding ExportModelCommand}"
+                            ToolTip="{DynamicResource ExportModelTooltip}"
+                            Content="{DynamicResource ExportModelIcon}" />
+                </ToolBar>
+            </ToolBarTray>
+        </Border>
+
+        <!-- 3D Viewport -->
+        <Border Grid.Row="1" Background="{DynamicResource MaterialDesignPaper}" ClipToBounds="True">
+            <hx:Viewport3DX x:Name="Viewport"
+                            Camera="{Binding Camera, Mode=TwoWay}"
+                            EffectsManager="{Binding EffectsManager}"
+                            BackgroundColor="{DynamicResource MaterialDesignPaper}"
+                            ShowFrameRate="True"
+                            ShowCoordinateSystem="False"
+                            ShowTriangleCountInfo="False"
+                            EnableDesignModeRendering="True"
+                            Focusable="True">
+
+                <!-- Directional Light -->
+                <hx:DirectionalLight3D Direction="-1,-2,-3" Color="White" />
+
+                <!-- Ambient Light -->
+                <hx:AmbientLight3D Color="Gray" />
+
+                <!-- Point Cloud -->
+                <hx:PointGeometryModel3D x:Name="PointModel"
+                                         Geometry="{Binding SceneGraph.PointCloudGeometry}"
+                                         Size="{Binding PointSize}" />
+
+                <!-- Grid -->
+                <hx:LineGeometryModel3D x:Name="GridModel"
+                                        Geometry="{Binding SceneGraph.GridGeometry}"
+                                        Color="Gray"
+                                        Thickness="1"
+                                        Visibility="{Binding ShowGrid, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Axes -->
+                <hx:LineGeometryModel3D x:Name="AxesModel"
+                                        Geometry="{Binding SceneGraph.AxesGeometry}"
+                                        Thickness="2"
+                                        Visibility="{Binding ShowAxes, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Bounding Box -->
+                <hx:LineGeometryModel3D x:Name="BoundingBoxModel"
+                                        Geometry="{Binding SceneGraph.BoundingBoxGeometry}"
+                                        Color="White"
+                                        Thickness="2"
+                                        Visibility="{Binding ShowBoundingBox, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Anomalies -->
+                <hx:LineGeometryModel3D x:Name="AnomaliesModel"
+                                        Geometry="{Binding SceneGraph.AnomaliesGeometry}"
+                                        Color="Red"
+                                        Thickness="2"
+                                        Visibility="{Binding ShowAnomalies, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Camera Controller is set in ViewModel -->
+
+                <!-- Input Bindings for Camera Control -->
+                <hx:Viewport3DX.InputBindings>
+                    <KeyBinding Key="R" Modifiers="Control" Command="{Binding ResetCameraCommand}" />
+                    <KeyBinding Key="F" Modifiers="Control" Command="{Binding FitToDataCommand}" />
+                    <KeyBinding Key="T" Modifiers="Control" Command="{Binding TopViewCommand}" />
+                    <KeyBinding Key="S" Modifiers="Control" Command="{Binding SideViewCommand}" />
+                    <KeyBinding Key="P" Modifiers="Control" Command="{Binding PerspectiveViewCommand}" />
+                </hx:Viewport3DX.InputBindings>
+            </hx:Viewport3DX>
+        </Border>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="2" Background="{DynamicResource MaterialDesignCardBackground}" BorderBrush="{DynamicResource MaterialDesignDivider}" BorderThickness="0,1,0,0" Padding="8,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Sample Count -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,0">
+                    <TextBlock Text="Samples: " Style="{StaticResource MaterialDesignCaptionTextBlock}" Foreground="{DynamicResource MaterialDesignBody}" />
+                    <TextBlock Text="{Binding SampleCount, StringFormat=N0}" Style="{StaticResource MaterialDesignCaptionTextBlock}" FontWeight="Medium" />
+                </StackPanel>
+
+                <!-- Anomaly Count -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,16,0">
+                    <TextBlock Text="Anomalies: " Style="{StaticResource MaterialDesignCaptionTextBlock}" Foreground="{DynamicResource MaterialDesignBody}" />
+                    <TextBlock Text="{Binding AnomalyCount, StringFormat=N0}" Style="{StaticResource MaterialDesignCaptionTextBlock}" FontWeight="Medium" Foreground="{DynamicResource MaterialDesignValidationErrorBrush}" />
+                </StackPanel>
+
+                <!-- Camera Position -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,16,0">
+                    <TextBlock Text="Camera: " Style="{StaticResource MaterialDesignCaptionTextBlock}" Foreground="{DynamicResource MaterialDesignBody}" />
+                    <TextBlock Text="{Binding CameraPosition}" Style="{StaticResource MaterialDesignCaptionTextBlock}" FontFamily="Consolas, Monospace" />
+                </StackPanel>
+
+                <!-- Camera Target -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <TextBlock Text="Target: " Style="{StaticResource MaterialDesignCaptionTextBlock}" Foreground="{DynamicResource MaterialDesignBody}" />
+                    <TextBlock Text="{Binding CameraTarget}" Style="{StaticResource MaterialDesignCaptionTextBlock}" FontFamily="Consolas, Monospace" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

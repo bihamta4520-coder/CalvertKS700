@@ -1,0 +1,11 @@
+
+# Build artifacts
+**/bin/
+**/obj/
+.vs/
+TestResults/
+*.user
+*.suo
+**/TestResults/
+*.trx
+**/restore.dg

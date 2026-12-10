@@ -32,8 +32,8 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Installing windowsdesktop workload ==="
-          dotnet workload install windowsdesktop --verbosity d 2>&1
+          echo "=== Restoring required workloads ==="
+          dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
           echo "=== Workloads after install ==="
           dotnet workload list
 
@@ -116,8 +116,8 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Installing windowsdesktop workload ==="
-          dotnet workload install windowsdesktop --verbosity d 2>&1
+          echo "=== Restoring required workloads ==="
+          dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
           echo "=== Workloads after install ==="
           dotnet workload list
 

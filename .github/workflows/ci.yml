@@ -25,6 +25,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
           global-json-file: global.json
+          dotnet-quality: 'daily'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
@@ -111,6 +112,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
           global-json-file: global.json
+          dotnet-quality: 'daily'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'

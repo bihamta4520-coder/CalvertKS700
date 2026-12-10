@@ -32,11 +32,19 @@ jobs:
         shell: pwsh
         run: |
           echo "=== Building solution ==="
+          echo "Solution file: ${{ env.SOLUTION_FILE }}"
+          echo "Current directory: $(Get-Location)"
+          echo "Files in repo root:"
+          Get-ChildItem -Force
+          echo "Files in ks700:"
+          Get-ChildItem ks700 -Force
           dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           echo "=== Build completed with exit code: $LASTEXITCODE ==="
           if ($LASTEXITCODE -ne 0) {
-            echo "=== Build failed, showing last 100 lines of log ==="
-            Get-Content build.log | Select-Object -Last 100
+            echo "=== Build failed, showing last 150 lines of log ==="
+            Get-Content build.log | Select-Object -Last 150
+            echo "=== Full build log (first 200 lines) ==="
+            Get-Content build.log | Select-Object -First 200
           }
 
       - name: Upload build log on failure

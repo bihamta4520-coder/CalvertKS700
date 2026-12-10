@@ -7,7 +7,7 @@ on:
     branches: [ main, master ]
 
 env:
-  DOTNET_VERSION: '8.0.x'
+  DOTNET_VERSION: '8.0'
   SOLUTION_FILE: CalvertKS700.sln
 
 jobs:
@@ -24,26 +24,44 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          cache: true
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
-        working-directory: ./ks700
 
       - name: Build solution
-        run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore
-        working-directory: ./ks700
+        shell: pwsh
+        run: |
+          echo "=== Building solution ==="
+          echo "Solution file: ${{ env.SOLUTION_FILE }}"
+          echo "Current directory: $(Get-Location)"
+          echo "Files in repo root:"
+          Get-ChildItem -Force
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          echo "=== Build completed with exit code: $LASTEXITCODE ==="
+          if ($LASTEXITCODE -ne 0) {
+            echo "=== Build failed, showing last 150 lines of log ==="
+            Get-Content build.log | Select-Object -Last 150
+            echo "=== Full build log (first 200 lines) ==="
+            Get-Content build.log | Select-Object -First 200
+          }
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
 
       - name: Run tests
         run: dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
-        working-directory: ./ks700
 
       - name: Publish test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: ks700/**/TestResults/*.trx
+          path: **/TestResults/*.trx
           retention-days: 7
 
       - name: Publish build artifacts
@@ -51,9 +69,9 @@ jobs:
         with:
           name: build-artifacts
           path: |
-            ks700/src/**/bin/Release/**/*.dll
-            ks700/src/**/bin/Release/**/*.pdb
-            ks700/tests/**/bin/Release/**/*.dll
+            src/**/bin/Release/**/*.dll
+            src/**/bin/Release/**/*.pdb
+            tests/**/bin/Release/**/*.dll
           retention-days: 7
 
   build-linux:
@@ -69,21 +87,18 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          cache: true
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
-        working-directory: ./ks700
 
       - name: Build solution
-        run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore
-        working-directory: ./ks700
+        run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d
 
       - name: Publish build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: build-artifacts-linux
           path: |
-            ks700/src/**/bin/Release/**/*.dll
-            ks700/src/**/bin/Release/**/*.pdb
+            src/**/bin/Release/**/*.dll
+            src/**/bin/Release/**/*.pdb
           retention-days: 7

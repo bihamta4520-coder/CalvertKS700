@@ -31,7 +31,13 @@ jobs:
       - name: Build solution
         shell: pwsh
         run: |
+          echo "=== Building solution ==="
           dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          echo "=== Build completed with exit code: $LASTEXITCODE ==="
+          if ($LASTEXITCODE -ne 0) {
+            echo "=== Build failed, showing last 100 lines of log ==="
+            Get-Content build.log | Select-Object -Last 100
+          }
 
       - name: Upload build log on failure
         if: failure()

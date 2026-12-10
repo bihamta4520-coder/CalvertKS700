@@ -25,7 +25,6 @@ jobs:
         with:
           dotnet-version: '8.0.x'
           global-json-file: ../global.json
-          dotnet-quality: 'daily'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
@@ -35,8 +34,7 @@ jobs:
           echo "=== Workloads before install ==="
           dotnet workload list
           echo "=== Installing Windows Desktop workload ==="
-          dotnet workload install wasm-tools --verbosity d 2>&1 || true
-          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d 2>&1 || true
+          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d
           echo "=== Workloads after ==="
           dotnet workload list
 
@@ -110,7 +108,6 @@ jobs:
         with:
           dotnet-version: '8.0.x'
           global-json-file: ../global.json
-          dotnet-quality: 'daily'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
@@ -120,8 +117,7 @@ jobs:
           echo "=== Workloads before install ==="
           dotnet workload list
           echo "=== Installing Windows Desktop workload ==="
-          dotnet workload install wasm-tools --verbosity d 2>&1 || true
-          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d 2>&1 || true
+          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d
           echo "=== Workloads after ==="
           dotnet workload list
 

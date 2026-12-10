@@ -3,7 +3,7 @@
 **Project:** CALVERT KS700 Scan Intelligence  
 **Date:** 2026-12-10  
 **Branch:** master  
-**Commit:** (current HEAD)  
+**Commit:** 8eb7cfc (local commit — push pending remote)  
 **Status:** ⚠️ PARTIAL — Test Execution PENDING (requires Windows runner)
 
 ---
@@ -377,7 +377,38 @@ Presentation (App.xaml.cs)
 
 ---
 
+## 12. CI Execution Attempt
+
+### 12.1 GitHub Actions Workflow Status
+- **Workflow file:** `.github/workflows/ci.yml` (configured with `runs-on: windows-latest`)
+- **Local commit:** `8eb7cfc` — all Stage 2 changes committed locally
+- **Remote push:** **NOT EXECUTED** — no Git remote (`origin`) configured in this repository
+- **CI trigger:** Requires push to `main`/`master` branch on GitHub to execute `windows-latest` runner
+
+### 12.2 Required Action for Test Execution
+To obtain actual test results (Passed/Failed/Skipped/Exit Code):
+1. Configure Git remote: `git remote add origin <github-repo-url>`
+2. Push to trigger CI: `git push -u origin master`
+3. Monitor GitHub Actions run for `build-and-test` job
+4. Download `test-results` artifact containing `.trx` file with detailed results
+
+### 12.3 Expected CI Pipeline (from workflow)
+```yaml
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - Checkout
+      - Setup .NET 8.0
+      - dotnet restore
+      - dotnet build --configuration Release --no-restore
+      - dotnet test --configuration Release --no-build --logger "trx;LogFileName=test_results.trx"
+      - Upload test-results artifact
+```
+
+---
+
 *Report generated: 2026-12-10*  
 *Branch: master*  
-*Commit: (current HEAD)*  
-*Workflow: `.github/workflows/ci.yml` (configured, not executed)*
+*Commit: 8eb7cfc (local only — push pending remote configuration)*  
+*Workflow: `.github/workflows/ci.yml` (configured, not executed — no remote)*

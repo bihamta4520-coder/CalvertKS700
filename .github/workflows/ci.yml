@@ -8,7 +8,7 @@ on:
 
 env:
   DOTNET_VERSION: '8.0.x'
-  SOLUTION_FILE: CalvertKS700.sln
+  SOLUTION_FILE: ks700/CalvertKS700.sln
 
 jobs:
   build-and-test:
@@ -28,15 +28,12 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
-        working-directory: ./ks700
 
       - name: Build solution
         run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore
-        working-directory: ./ks700
 
       - name: Run tests
         run: dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
-        working-directory: ./ks700
 
       - name: Publish test results
         if: always()
@@ -73,11 +70,9 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
-        working-directory: ./ks700
 
       - name: Build solution
         run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore
-        working-directory: ./ks700
 
       - name: Publish build artifacts
         uses: actions/upload-artifact@v4

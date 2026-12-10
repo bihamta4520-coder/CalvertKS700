@@ -27,7 +27,15 @@ jobs:
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
-        run: dotnet workload install windowsdesktop
+        run: |
+          echo "=== .NET SDK info ==="
+          dotnet --info
+          echo "=== Workloads before install ==="
+          dotnet workload list
+          echo "=== Installing windowsdesktop workload ==="
+          dotnet workload install windowsdesktop --verbosity d 2>&1
+          echo "=== Workloads after install ==="
+          dotnet workload list
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
@@ -114,7 +122,15 @@ jobs:
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
-        run: dotnet workload install windowsdesktop
+        run: |
+          echo "=== .NET SDK info ==="
+          dotnet --info
+          echo "=== Workloads before install ==="
+          dotnet workload list
+          echo "=== Installing windowsdesktop workload ==="
+          dotnet workload install windowsdesktop --verbosity d 2>&1
+          echo "=== Workloads after install ==="
+          dotnet workload list
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}

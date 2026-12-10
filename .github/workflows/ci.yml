@@ -31,7 +31,7 @@ jobs:
       - name: Build solution
         shell: pwsh
         run: |
-          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d *>&1 | Tee-Object -FilePath build.log
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
 
       - name: Upload build log on failure
         if: failure()
@@ -87,6 +87,6 @@ jobs:
         with:
           name: build-artifacts-linux
           path: |
-            ks700/src/**/bin/Release/**/*.dll
-            ks700/src/**/bin/Release/**/*.pdb
+            src/**/bin/Release/**/*.dll
+            src/**/bin/Release/**/*.pdb
           retention-days: 7

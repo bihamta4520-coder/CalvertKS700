@@ -53,26 +53,35 @@ jobs:
           dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           echo "=== Build completed with exit code: $LASTEXITCODE ==="
           if ($LASTEXITCODE -ne 0) {
-            echo "=== Build failed, showing last 150 lines of log ==="
-            Get-Content build.log | Select-Object -Last 150
-            echo "=== Full build log (first 200 lines) ==="
-            Get-Content build.log | Select-Object -First 200
+            echo "=== Build failed, showing last 200 lines of log ==="
+            Get-Content build.log | Select-Object -Last 200
+            echo "=== Full build log (first 300 lines) ==="
+            Get-Content build.log | Select-Object -First 300
 
-            # Extract MSBuild errors and output as GitHub annotations
-            $errors = Select-String -Path build.log -Pattern "error [A-Z]+[0-9]+:" -AllMatches
-            foreach ($match in $errors.Matches) {
-              $line = $match.Line
-              $file = ""
-              $lineNum = 0
-              if ($line -match "^([^\(]+)\((\d+),") {
-                $file = $matches[1].Trim()
-                $lineNum = [int]$matches[2]
-              }
-              $msg = $line -replace '^.*error [A-Z]+[0-9]+:\s*', ''
-              if ($file -and $lineNum -gt 0) {
-                echo "::error file=$file,line=$lineNum::$msg"
-              } else {
-                echo "::error::$line"
+            # Extract MSBuild errors and output as GitHub annotations (multiple patterns)
+            $patterns = @(
+              "error [A-Z]+[0-9]+:",
+              "error CS[0-9]+:",
+              "error NETSDK[0-9]+:",
+              "error MSB[0-9]+:",
+              ": error :"
+            )
+            foreach ($pattern in $patterns) {
+              $errors = Select-String -Path build.log -Pattern $pattern -AllMatches
+              foreach ($match in $errors.Matches) {
+                $line = $match.Line
+                $file = ""
+                $lineNum = 0
+                if ($line -match "^([^\(]+)\((\d+),") {
+                  $file = $matches[1].Trim()
+                  $lineNum = [int]$matches[2]
+                }
+                $msg = $line -replace '^.*?error\s+', 'error: '
+                if ($file -and $lineNum -gt 0) {
+                  echo "::error file=$file,line=$lineNum::$msg"
+                } else {
+                  echo "::error::$line"
+                }
               }
             }
           }

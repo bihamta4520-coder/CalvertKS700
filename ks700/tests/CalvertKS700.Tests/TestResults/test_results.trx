@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="27d5d1e7-2624-491d-9000-9784f8f463f6" name="@sajad-H310M-S2H 2026-12-10 14:34:11" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-10T14:34:11.4269855+03:30" queuing="2026-12-10T14:34:11.4269855+03:30" start="2026-12-10T14:34:11.2910505+03:30" finish="2026-12-10T14:34:11.4273678+03:30" />
+  <TestSettings name="default" id="95e23ed7-53a6-470c-a9bb-9de6410b957f">
+    <Deployment runDeploymentRoot="_sajad-H310M-S2H_2026-12-10_14_34_11" />
+  </TestSettings>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="0" executed="0" passed="0" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>You must install or update .NET to run this application.
+App: /media/sajad/Windows3/ominrouter/ks700/tests/CalvertKS700.Tests/bin/Release/net8.0-windows/testhost.dll
+Architecture: x64
+Framework: 'Microsoft.NETCore.App', version '8.0.0' (x64)
+.NET location: /usr/lib/dotnet/
+The following frameworks were found:
+  10.0.15 at [/usr/lib/dotnet/shared/Microsoft.NETCore.App]
+Learn more:
+https://aka.ms/dotnet/app-launch-failed
+To install missing framework, download:
+https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&amp;framework_version=8.0.0&amp;arch=x64&amp;rid=ubuntu.24.04-x64&amp;os=linuxmint.22.3
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="sajad-H310M-S2H" outcome="Error" timestamp="2026-12-10T14:34:11.3925821+03:30">
+        <Text>Testhost process for source(s) '/media/sajad/Windows3/ominrouter/ks700/tests/CalvertKS700.Tests/bin/Release/net8.0-windows/CalvertKS700.Tests.dll' exited with error: You must install or update .NET to run this application.
+App: /media/sajad/Windows3/ominrouter/ks700/tests/CalvertKS700.Tests/bin/Release/net8.0-windows/testhost.dll
+Architecture: x64
+Framework: 'Microsoft.NETCore.App', version '8.0.0' (x64)
+.NET location: /usr/lib/dotnet/
+The following frameworks were found:
+  10.0.15 at [/usr/lib/dotnet/shared/Microsoft.NETCore.App]
+Learn more:
+https://aka.ms/dotnet/app-launch-failed
+To install missing framework, download:
+https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&amp;framework_version=8.0.0&amp;arch=x64&amp;rid=ubuntu.24.04-x64&amp;os=linuxmint.22.3
+. Please check the diagnostic logs for more information.</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

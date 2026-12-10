@@ -1,0 +1,284 @@
+{
+  "format": 1,
+  "restore": {
+    "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.3D/CalvertKS700.3D.csproj": {}
+  },
+  "projects": {
+    "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.3D/CalvertKS700.3D.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.3D/CalvertKS700.3D.csproj",
+        "projectName": "CalvertKS700.3D",
+        "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.3D/CalvertKS700.3D.csproj",
+        "packagesPath": "/home/sajad/.nuget/packages/",
+        "outputPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.3D/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/home/sajad/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0-windows"
+        ],
+        "sources": {
+          "/usr/lib/dotnet/library-packs": {},
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0-windows7.0": {
+            "targetAlias": "net8.0-windows",
+            "projectReferences": {
+              "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/CalvertKS700.Application.csproj": {
+                "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/CalvertKS700.Application.csproj"
+              },
+              "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj": {
+                "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj"
+              }
+            }
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "10.0.100"
+      },
+      "frameworks": {
+        "net8.0-windows7.0": {
+          "targetAlias": "net8.0-windows",
+          "dependencies": {
+            "CommunityToolkit.Mvvm": {
+              "target": "Package",
+              "version": "[8.3.2, )"
+            },
+            "HelixToolkit.Wpf.SharpDX": {
+              "target": "Package",
+              "version": "[2.27.3, )"
+            },
+            "Serilog": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            },
+            "SharpDX": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            },
+            "SharpDX.DXGI": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            },
+            "SharpDX.Direct3D11": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.WindowsDesktop.App.Ref",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            },
+            "Microsoft.WindowsDesktop.App.WPF": {
+              "privateAssets": "none"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    },
+    "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/CalvertKS700.Application.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/CalvertKS700.Application.csproj",
+        "projectName": "CalvertKS700.Application",
+        "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/CalvertKS700.Application.csproj",
+        "packagesPath": "/home/sajad/.nuget/packages/",
+        "outputPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Application/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/home/sajad/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0-windows"
+        ],
+        "sources": {
+          "/usr/lib/dotnet/library-packs": {},
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0-windows7.0": {
+            "targetAlias": "net8.0-windows",
+            "projectReferences": {
+              "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj": {
+                "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj"
+              }
+            }
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "10.0.100"
+      },
+      "frameworks": {
+        "net8.0-windows7.0": {
+          "targetAlias": "net8.0-windows",
+          "dependencies": {
+            "FluentValidation": {
+              "target": "Package",
+              "version": "[11.11.0, )"
+            },
+            "MediatR": {
+              "target": "Package",
+              "version": "[12.4.1, )"
+            },
+            "Serilog": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            },
+            "Ulid": {
+              "target": "Package",
+              "version": "[1.3.5, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.WindowsDesktop.App.Ref",
+              "version": "[8.0.34, 8.0.34]"
+            }
+          ],
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    },
+    "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj",
+        "projectName": "CalvertKS700.Core",
+        "projectPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj",
+        "packagesPath": "/home/sajad/.nuget/packages/",
+        "outputPath": "/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/home/sajad/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0"
+        ],
+        "sources": {
+          "/usr/lib/dotnet/library-packs": {},
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0": {
+            "targetAlias": "net8.0",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "10.0.100"
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "dependencies": {
+            "CsvHelper": {
+              "target": "Package",
+              "version": "[33.0.1, )"
+            },
+            "FluentValidation": {
+              "target": "Package",
+              "version": "[11.11.0, )"
+            },
+            "Microsoft.EntityFrameworkCore.Sqlite": {
+              "target": "Package",
+              "version": "[8.0.10, )"
+            },
+            "Serilog": {
+              "target": "Package",
+              "version": "[4.2.0, )"
+            },
+            "System.Text.Json": {
+              "target": "Package",
+              "version": "[8.0.5, )"
+            },
+            "Ulid": {
+              "target": "Package",
+              "version": "[1.3.5, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/usr/lib/dotnet/sdk/10.0.115/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    }
+  }
+}

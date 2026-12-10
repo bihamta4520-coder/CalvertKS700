@@ -1,0 +1,28 @@
+; Backtest Configuration for Phase 03 Diagnostic Test
+; Generated: 2026-12-01
+
+[Tester]
+Expert=Calvert_Gold_Scalper
+ExpertParameters=
+Symbol=XAUUSD
+Period=M1
+Model=0
+; Model: 0=Every tick based on real ticks, 1=1 minute OHLC, 2=Open prices only, 3=Math calculations, 4=Every tick
+
+Optimization=0
+OptimizationCriterion=0
+
+FromDate=2026.11.20
+ToDate=2026.11.25
+
+Deposit=10000
+Currency=USD
+Leverage=100
+
+ExecutionMode=0
+; 0=Real ticks
+
+Visual=false
+Period=M1
+
+ShutdownTerminal=false

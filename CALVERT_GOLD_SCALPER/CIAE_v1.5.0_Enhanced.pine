@@ -1,0 +1,1284 @@
+//@version=6
+
+indicator("CALVERT CIAE Enhanced v1.5.0", shorttitle="CIAE 1.5.0", overlay=true, max_labels_count=500)
+
+// ============================================================
+// CALVERT INSTITUTIONAL ANALYSIS ENGINE - ENHANCED
+// Version: 1.5.0
+// Optimized for: 1-minute timeframe (Crypto & Forex)
+//
+// v1.5.0 ENHANCEMENTS (vs 1.4.0):
+// 1. ✅ Multi-layer HTF structure confirmation (not just EMA)
+// 2. ✅ ATR expansion/contraction filter (volatility regime)
+// 3. ✅ Stronger ranging market penalties (+20 score requirement)
+// 4. ✅ Dynamic ADX threshold based on timeframe
+// 5. ✅ Entry confirmation delay (2-bar retest after trigger)
+// 6. ✅ Dynamic stop-loss based on volatility state
+// 7. ✅ Time-based stop (exit if no progress after X bars)
+// 8. ✅ Enhanced volume filter (percentile-based)
+// 9. ✅ Bollinger Band squeeze detection
+// 10. ✅ Candle quality pattern filter (reject doji/spinning tops)
+// 11. ✅ Session-based time filter (optional)
+// 12. ✅ Consecutive losses circuit breaker
+//
+// Focus: Drastically reduce false signals in noisy 1m environments
+// ============================================================
+
+
+// ============================================================
+// 01. CORE FUNCTIONS
+// ============================================================
+
+ciae_clamp(float value, float minimum, float maximum) =>
+    float result = na
+    if not na(value) and minimum <= maximum
+        result := math.max(minimum, math.min(value, maximum))
+    result
+
+ciae_safeRatio(float numerator, float denominator) =>
+    float result = na
+    if not na(numerator) and not na(denominator) and denominator != 0
+        result := numerator / denominator
+    result
+
+ciae_validatePrice(float o, float h, float l, float c, float tick) =>
+    bool valid = not na(o) and not na(h) and not na(l) and not na(c) and
+                 not na(tick) and tick > 0 and
+                 h >= l and h >= o and h >= c and l <= o and l <= c
+    int status = valid ? 0 :
+                 na(o) or na(h) or na(l) or na(c) ? 10 :
+                 na(tick) or tick <= 0 ? 11 : 12
+    [valid, status]
+
+ciae_validateATR(float value) =>
+    bool valid = not na(value) and value > 0
+    int status = na(value) ? 20 : value <= 0 ? 21 : 0
+    [valid, status]
+
+ciae_validateVolume(float value) =>
+    bool available = not na(value)
+    bool usable = available and value > 0
+    int status = not available ? 30 : value == 0 ? 31 : value < 0 ? 32 : 0
+    [available, usable, status]
+
+ciae_directionName(int direction) =>
+    direction == 1 ? "صعودی" :
+    direction == -1 ? "نزولی" : "خنثی"
+
+ciae_regimeName(int regime) =>
+    regime == 1 ? "روندی" :
+    regime == 2 ? "رنج (نوسانی)" :
+    regime == 3 ? "انتقالی" : "نامشخص"
+
+
+// ============================================================
+// 02. INPUTS (Persian)
+// ============================================================
+
+// جهت بازار
+int ciae_fastLength = input.int(21, "طول EMA سریع", minval=2, group="۱. جهت بازار")
+int ciae_slowLength = input.int(55, "طول EMA کند", minval=3, group="۱. جهت بازار")
+int ciae_slopeLength = input.int(5, "طول بازنگری شیب", minval=1, group="۱. جهت بازار")
+int ciae_diLength = input.int(14, "طول DI", minval=2, group="۱. جهت بازار")
+int ciae_adxSmoothing = input.int(14, "هموارسازی ADX", minval=2, group="۱. جهت بازار")
+float ciae_adxBase = input.float(20.0, "ADX پایه", minval=1, step=0.5, group="۱. جهت بازار")
+float ciae_adx1mBoost = input.float(5.0, "افزایش ADX برای 1 دقیقه", minval=0, step=1, group="۱. جهت بازار")
+float ciae_minDirectionScore = input.float(35.0, "حداقل امتیاز جهت بازار (درصد)", minval=10, maxval=100, step=5, group="۱. جهت بازار")
+
+// ساختار بازار
+int ciae_pivotLeft = input.int(5, "کندل‌های سمت چپ سوینگ", minval=1, maxval=30, group="۲. ساختار بازار")
+int ciae_pivotRight = input.int(3, "کندل‌های تایید سوینگ (سمت راست)", minval=1, maxval=15, group="۲. ساختار بازار")
+bool ciae_showStructure = input.bool(true, "نمایش سوینگ‌های ساختار", group="۲. ساختار بازار")
+
+// تایم‌فریم بالاتر
+bool ciae_useHTF = input.bool(true, "فعال‌سازی روند تایم‌فریم بالاتر", group="۳. تایم‌فریم بالاتر")
+string ciae_htf = input.timeframe("5", "تایم‌فریم بالاتر", group="۳. تایم‌فریم بالاتر")
+bool ciae_htfStrictMode = input.bool(true, "حالت سخت‌گیرانه HTF (ساختار + ADX)", group="۳. تایم‌فریم بالاتر")
+
+// 🆕 فیلترهای نوسان (Volatility)
+bool ciae_useVolatilityFilter = input.bool(true, "فعال‌سازی فیلتر ATR Expansion", group="۴. فیلتر نوسان")
+int ciae_atrSlopeLength = input.int(5, "طول محاسبه شیب ATR", minval=2, maxval=20, group="۴. فیلتر نوسان")
+float ciae_minAtrExpansion = input.float(2.0, "حداقل رشد ATR برای ورود (درصد)", minval=-5, step=0.5, group="۴. فیلتر نوسان")
+bool ciae_useBBSqueeze = input.bool(true, "فیلتر Bollinger Band Squeeze", group="۴. فیلتر نوسان")
+int ciae_bbLength = input.int(20, "طول Bollinger Band", minval=5, group="۴. فیلتر نوسان")
+float ciae_bbMult = input.float(2.0, "ضریب انحراف معیار BB", minval=0.5, step=0.1, group="۴. فیلتر نوسان")
+float ciae_squeezePct = input.float(70, "حداقل پهنای BB برای ورود (درصد میانگین)", minval=50, maxval=150, step=5, group="۴. فیلتر نوسان")
+
+// کیفیت ورود
+float ciae_minSignalScore = input.float(60.0, "حداقل امتیاز کیفیت سیگنال برای ورود", minval=0, maxval=100, step=5, group="۵. کیفیت ورود")
+int ciae_rsiLength = input.int(14, "طول RSI", minval=2, group="۵. کیفیت ورود")
+float ciae_rsiBuy = input.float(52, "RSI مناسب خرید", minval=1, maxval=99, group="۵. کیفیت ورود")
+float ciae_rsiSell = input.float(48, "RSI مناسب فروش", minval=1, maxval=99, group="۵. کیفیت ورود")
+float ciae_minCandleQuality = input.float(0.65, "موقعیت بسته‌شدن کندل برای امتیاز کامل", minval=0.50, maxval=0.95, step=0.05, group="۵. کیفیت ورود")
+float ciae_maxExtendATR = input.float(2.0, "فاصله مجاز قیمت از EMA سریع (ضریب ATR)", minval=0.5, step=0.1, group="۵. کیفیت ورود")
+
+// 🆕 فیلتر حجم پیشرفته
+bool ciae_useVolumeFilter = input.bool(true, "الزام حجم نسبی", group="۶. فیلتر حجم")
+int ciae_volumeLength = input.int(20, "طول میانگین حجم", minval=2, group="۶. فیلتر حجم")
+float ciae_volumePercentile = input.float(60, "حداقل صدک حجم برای ورود", minval=50, maxval=95, step=5, group="۶. فیلتر حجم")
+float ciae_minDataQuality = input.float(80.0, "حداقل کیفیت داده", minval=0, maxval=100, step=5, group="۶. فیلتر حجم")
+
+// 🆕 تایید تاخیری (Confirmation Delay)
+bool ciae_useConfirmationDelay = input.bool(true, "الزام تایید دوباره پس از تریگر", group="۷. تایید ورود")
+int ciae_confirmationBars = input.int(2, "تعداد کندل تایید مجدد", minval=1, maxval=5, group="۷. تایید ورود")
+
+// مسیرهای ورود
+bool ciae_enableEmaCross = input.bool(true, "فعال‌سازی ورود با تقاطع EMA", group="۸. مسیرهای ورود")
+bool ciae_enablePullback = input.bool(true, "فعال‌سازی ورود با پولبک به EMA", group="۸. مسیرهای ورود")
+bool ciae_enableBreakout = input.bool(true, "فعال‌سازی ورود با شکست ساختار", group="۸. مسیرهای ورود")
+int ciae_breakoutLength = input.int(20, "دوره بررسی شکست", minval=2, group="۸. مسیرهای ورود")
+int ciae_pullbackLookback = input.int(3, "بازنگری پولبک (کندل)", minval=2, maxval=10, group="۸. مسیرهای ورود")
+
+// ریسک
+int ciae_atrLength = input.int(14, "طول ATR", minval=2, group="۹. مدیریت ریسک")
+int ciae_swingLength = input.int(10, "دوره سوینگ برای حد ضرر", minval=2, group="۹. مدیریت ریسک")
+float ciae_atrBuffer = input.float(0.30, "بافر ATR برای حد ضرر", minval=0, step=0.05, group="۹. مدیریت ریسک")
+float ciae_atrBufferHighVol = input.float(0.50, "بافر ATR در نوسان بالا", minval=0, step=0.05, group="۹. مدیریت ریسک")
+float ciae_minRiskATR = input.float(0.20, "حداقل ریسک / ATR", minval=0.05, step=0.05, group="۹. مدیریت ریسک")
+float ciae_maxRiskATR = input.float(3.0, "حداکثر ریسک / ATR", minval=0.5, step=0.25, group="۹. مدیریت ریسک")
+
+// 🆕 استاپ زمانی
+bool ciae_useTimeStop = input.bool(true, "فعال‌سازی استاپ زمانی", group="۱۰. استاپ زمانی")
+int ciae_maxBarsInTrade = input.int(20, "حداکثر کندل در معامله بدون سود", minval=5, maxval=100, group="۱۰. استاپ زمانی")
+float ciae_minProfitToHold = input.float(0.3, "حداقل سود (R) برای نگه‌داشتن", minval=0, step=0.1, group="۱۰. استاپ زمانی")
+
+// هزینه اجرا
+float ciae_roundTripCostTicks = input.float(2.0, "هزینه رفت‌وبرگشت تخمینی (تیک)", minval=0, step=0.1, group="۱۱. هزینه اجرا")
+
+// اهداف
+float ciae_rr1 = input.float(1.0, "نسبت ریسک به ریوارد هدف ۱", minval=0.1, step=0.1, group="۱۲. اهداف سود")
+float ciae_rr2 = input.float(2.0, "نسبت ریسک به ریوارد هدف ۲", minval=0.2, step=0.1, group="۱۲. اهداف سود")
+float ciae_rr3 = input.float(3.0, "نسبت ریسک به ریوارد هدف ۳", minval=0.3, step=0.1, group="۱۲. اهداف سود")
+float ciae_tp1Percent = input.float(30, "درصد خروج هدف ۱", minval=0, maxval=100, step=5, group="۱۲. اهداف سود")
+float ciae_tp2Percent = input.float(30, "درصد خروج هدف ۲", minval=0, maxval=100, step=5, group="۱۲. اهداف سود")
+float ciae_tp3Percent = input.float(40, "درصد تخصیص هدف ۳", minval=0, maxval=100, step=5, group="۱۲. اهداف سود")
+bool ciae_breakEvenAfterTP1 = input.bool(true, "انتقال حد ضرر به نقطه ورود پس از هدف ۱", group="۱۲. اهداف سود")
+
+// خروج
+int ciae_exitConfirmBars = input.int(3, "تعداد کندل جهت مخالف برای خروج", minval=1, maxval=10, group="۱۳. خروج")
+int ciae_cooldownBars = input.int(3, "تعداد کندل خنک‌شدن پس از هر خروج", minval=0, maxval=50, group="۱۳. خروج")
+
+// 🆕 محافظ ضررهای متوالی
+bool ciae_useCircuitBreaker = input.bool(true, "فعال‌سازی محافظ ضررهای متوالی", group="۱۴. محافظ ضرر")
+int ciae_maxConsecutiveLosses = input.int(3, "حداکثر ضررهای متوالی", minval=2, maxval=10, group="۱۴. محافظ ضرر")
+int ciae_breakerCooldown = input.int(10, "کندل استراحت بعد از محافظ", minval=5, maxval=50, group="۱۴. محافظ ضرر")
+
+// 🆕 فیلتر زمانی (Session)
+bool ciae_useTimeFilter = input.bool(false, "فعال‌سازی فیلتر ساعت معامله", group="۱۵. فیلتر زمانی")
+int ciae_sessionStartHour = input.int(9, "ساعت شروع (UTC)", minval=0, maxval=23, group="۱۵. فیلتر زمانی")
+int ciae_sessionEndHour = input.int(17, "ساعت پایان (UTC)", minval=0, maxval=23, group="۱۵. فیلتر زمانی")
+
+// نمایش
+bool ciae_showEMA = input.bool(true, "نمایش EMA ها", group="۱۶. نمایش")
+bool ciae_showLevels = input.bool(true, "نمایش سطوح معامله", group="۱۶. نمایش")
+bool ciae_showLabels = input.bool(true, "نمایش برچسب‌ها", group="۱۶. نمایش")
+bool ciae_showPanel = input.bool(true, "نمایش پنل", group="۱۶. نمایش")
+bool ciae_showBB = input.bool(false, "نمایش Bollinger Bands", group="۱۶. نمایش")
+
+
+// ============================================================
+// 03. CONFIGURATION VALIDATION
+// ============================================================
+
+float ciae_totalAllocation = ciae_tp1Percent + ciae_tp2Percent + ciae_tp3Percent
+
+bool ciae_configValid =
+     ciae_fastLength < ciae_slowLength and
+     ciae_rr1 < ciae_rr2 and
+     ciae_rr2 < ciae_rr3 and
+     ciae_totalAllocation > 0 and
+     ciae_minRiskATR < ciae_maxRiskATR and
+     ciae_minDataQuality >= 0 and
+     ciae_roundTripCostTicks >= 0 and
+     ciae_rsiSell < ciae_rsiBuy and
+     ciae_tp1Percent >= 0 and
+     ciae_tp2Percent >= 0 and
+     ciae_tp3Percent >= 0 and
+     (ciae_enableEmaCross or ciae_enablePullback or ciae_enableBreakout)
+
+float ciae_tp1Fraction = ciae_totalAllocation > 0 ? ciae_tp1Percent / ciae_totalAllocation : 0.0
+float ciae_tp2Fraction = ciae_totalAllocation > 0 ? ciae_tp2Percent / ciae_totalAllocation : 0.0
+
+
+// ============================================================
+// 04. DATA VALIDATION
+// ============================================================
+
+float ciae_atr = ta.atr(ciae_atrLength)
+float ciae_rsi = ta.rsi(close, ciae_rsiLength)
+
+[ciae_priceOK, _] = ciae_validatePrice(open, high, low, close, syminfo.mintick)
+[ciae_atrOK, _] = ciae_validateATR(ciae_atr)
+[ciae_volumeAvailable, ciae_volumeUsable, _] = ciae_validateVolume(volume)
+
+float ciae_volumeAverage = ta.sma(volume, ciae_volumeLength)
+
+// 🆕 Volume Percentile Filter
+float ciae_volumePercentileValue = na(volume) ? 0 : ta.percentrank(volume, ciae_volumeLength)
+bool ciae_volumeQualified =
+     ciae_volumeUsable and
+     not na(ciae_volumeAverage) and
+     ciae_volumeAverage > 0 and
+     ciae_volumePercentileValue >= ciae_volumePercentile
+
+float ciae_dataQuality = 0.0
+ciae_dataQuality += ciae_priceOK ? 50 : 0
+ciae_dataQuality += ciae_atrOK ? 30 : 0
+ciae_dataQuality += ciae_volumeAvailable ? 10 : 0
+ciae_dataQuality += ciae_volumeUsable ? 10 : 0
+
+bool ciae_dataReady = ciae_priceOK and ciae_atrOK and ciae_dataQuality >= ciae_minDataQuality
+bool ciae_volumeFilterPass = not ciae_useVolumeFilter or ciae_volumeQualified
+
+
+// ============================================================
+// 05. 🆕 VOLATILITY FILTERS
+// ============================================================
+
+// ATR Expansion/Contraction
+float ciae_atrOld = ciae_atr[ciae_atrSlopeLength]
+float ciae_atrChange = not na(ciae_atrOld) and ciae_atrOld > 0 ?
+     (ciae_atr - ciae_atrOld) / ciae_atrOld * 100 : 0
+
+bool ciae_atrExpanding = ciae_atrChange >= ciae_minAtrExpansion
+bool ciae_volatilityFilterPass = not ciae_useVolatilityFilter or ciae_atrExpanding
+
+// Bollinger Band Squeeze Detection
+float ciae_bbBasis = ta.sma(close, ciae_bbLength)
+float ciae_bbDev = ta.stdev(close, ciae_bbLength)
+float ciae_bbUpper = ciae_bbBasis + ciae_bbMult * ciae_bbDev
+float ciae_bbLower = ciae_bbBasis - ciae_bbMult * ciae_bbDev
+float ciae_bbWidth = ciae_bbUpper - ciae_bbLower
+float ciae_bbAvgWidth = ta.sma(ciae_bbWidth, ciae_bbLength)
+float ciae_bbWidthPct = not na(ciae_bbAvgWidth) and ciae_bbAvgWidth > 0 ?
+     ciae_bbWidth / ciae_bbAvgWidth * 100 : 100
+
+bool ciae_bbNotSqueezed = ciae_bbWidthPct >= ciae_squeezePct
+bool ciae_bbFilterPass = not ciae_useBBSqueeze or ciae_bbNotSqueezed
+
+
+// ============================================================
+// 06. MARKET STRUCTURE ENGINE
+// ============================================================
+
+float ciae_pivotHigh = ta.pivothigh(high, ciae_pivotLeft, ciae_pivotRight)
+float ciae_pivotLow = ta.pivotlow(low, ciae_pivotLeft, ciae_pivotRight)
+
+var float ciae_lastSwingHigh = na
+var float ciae_prevSwingHigh = na
+var float ciae_lastSwingLow = na
+var float ciae_prevSwingLow = na
+
+if not na(ciae_pivotHigh)
+    ciae_prevSwingHigh := ciae_lastSwingHigh
+    ciae_lastSwingHigh := ciae_pivotHigh
+
+if not na(ciae_pivotLow)
+    ciae_prevSwingLow := ciae_lastSwingLow
+    ciae_lastSwingLow := ciae_pivotLow
+
+int ciae_structure = 0
+if not na(ciae_lastSwingHigh) and not na(ciae_prevSwingHigh) and not na(ciae_lastSwingLow) and not na(ciae_prevSwingLow)
+    if ciae_lastSwingHigh > ciae_prevSwingHigh and ciae_lastSwingLow > ciae_prevSwingLow
+        ciae_structure := 1
+    else if ciae_lastSwingHigh < ciae_prevSwingHigh and ciae_lastSwingLow < ciae_prevSwingLow
+        ciae_structure := -1
+
+if ciae_structure == 1 and not na(ciae_lastSwingLow) and close < ciae_lastSwingLow
+    ciae_structure := 0
+else if ciae_structure == -1 and not na(ciae_lastSwingHigh) and close > ciae_lastSwingHigh
+    ciae_structure := 0
+
+
+// ============================================================
+// 07. TREND, MOMENTUM AND HIGHER-TIMEFRAME ENGINE
+// ============================================================
+
+float ciae_fastEMA = ta.ema(close, ciae_fastLength)
+float ciae_slowEMA = ta.ema(close, ciae_slowLength)
+float ciae_slope = ciae_fastEMA - ciae_fastEMA[ciae_slopeLength]
+
+[ciae_plusDI, ciae_minusDI, ciae_adx] = ta.dmi(ciae_diLength, ciae_adxSmoothing)
+
+// 🆕 Dynamic ADX threshold based on timeframe
+bool ciae_is1m = timeframe.period == "1"
+float ciae_adxThreshold = ciae_adxBase + (ciae_is1m ? ciae_adx1mBoost : 0)
+
+// 🆕 Enhanced HTF filter with structure confirmation
+bool ciae_htfActive = ciae_useHTF and timeframe.in_seconds(timeframe.period) < timeframe.in_seconds(ciae_htf)
+
+[ciae_htfFast, ciae_htfSlow, ciae_htfClose, ciae_htfHigh, ciae_htfLow, ciae_htfPlusDI, ciae_htfMinusDI, ciae_htfADX] =
+     request.security(syminfo.tickerid, ciae_htf,
+     [ta.ema(close, ciae_fastLength)[1],
+      ta.ema(close, ciae_slowLength)[1],
+      close[1],
+      ta.highest(high, ciae_pivotLeft * 2)[1],
+      ta.lowest(low, ciae_pivotLeft * 2)[1],
+      ta.dmi(ciae_diLength, ciae_adxSmoothing)[0][1],
+      ta.dmi(ciae_diLength, ciae_adxSmoothing)[1][1],
+      ta.dmi(ciae_diLength, ciae_adxSmoothing)[2][1]],
+     lookahead=barmerge.lookahead_on)
+
+bool ciae_htfBullTrend = ciae_htfFast > ciae_htfSlow and ciae_htfClose > ciae_htfSlow
+bool ciae_htfBearTrend = ciae_htfFast < ciae_htfSlow and ciae_htfClose < ciae_htfSlow
+
+// 🆕 HTF structure check (Higher High / Lower Low)
+bool ciae_htfBullStructure = ciae_htfHigh > ciae_htfHigh[1] and ciae_htfLow >= ciae_htfLow[1]
+bool ciae_htfBearStructure = ciae_htfLow < ciae_htfLow[1] and ciae_htfHigh <= ciae_htfHigh[1]
+
+// 🆕 HTF ADX strength
+bool ciae_htfStrongTrend = ciae_htfADX >= ciae_adxThreshold
+
+// 🆕 Strict HTF mode combines structure + ADX
+bool ciae_htfBull = ciae_htfStrictMode ?
+     (ciae_htfBullTrend and ciae_htfBullStructure and ciae_htfStrongTrend) : ciae_htfBullTrend
+bool ciae_htfBear = ciae_htfStrictMode ?
+     (ciae_htfBearTrend and ciae_htfBearStructure and ciae_htfStrongTrend) : ciae_htfBearTrend
+
+bool ciae_htfLongOK = not ciae_htfActive or ciae_htfBull
+bool ciae_htfShortOK = not ciae_htfActive or ciae_htfBear
+
+// Market bias vote
+float ciae_bias = 0.0
+ciae_bias += ciae_structure * 25.0
+ciae_bias += ciae_fastEMA > ciae_slowEMA ? 15.0 : ciae_fastEMA < ciae_slowEMA ? -15.0 : 0.0
+ciae_bias += ciae_slope > 0 ? 10.0 : ciae_slope < 0 ? -10.0 : 0.0
+ciae_bias += close > ciae_slowEMA ? 10.0 : close < ciae_slowEMA ? -10.0 : 0.0
+ciae_bias += ciae_plusDI > ciae_minusDI ? 10.0 : ciae_minusDI > ciae_plusDI ? -10.0 : 0.0
+ciae_bias += ciae_htfActive ? (ciae_htfBull ? 20.0 : ciae_htfBear ? -20.0 : 0.0) : 0.0
+
+float ciae_biasMax = 70.0 + (ciae_htfActive ? 20.0 : 0.0)
+float ciae_biasPct = ciae_bias / ciae_biasMax * 100.0
+float ciae_directionStrength = math.abs(ciae_biasPct)
+
+int ciae_direction = 0
+if ciae_biasPct >= ciae_minDirectionScore
+    ciae_direction := 1
+else if ciae_biasPct <= -ciae_minDirectionScore
+    ciae_direction := -1
+
+bool ciae_directionValid =
+     not na(ciae_fastEMA) and
+     not na(ciae_slowEMA) and
+     not na(ciae_slope) and
+     not na(ciae_plusDI) and
+     not na(ciae_minusDI) and
+     not na(ciae_adx)
+
+
+// ============================================================
+// 08. MARKET REGIME
+// ============================================================
+
+int ciae_regime = 0
+
+if ciae_directionValid
+    if ciae_adx < ciae_adxThreshold
+        ciae_regime := 2  // Ranging
+    else if ciae_direction == 0
+        ciae_regime := 3  // Transition
+    else
+        ciae_regime := 1  // Trending
+
+int ciae_warmupBars = math.max(ciae_slowLength + ciae_slopeLength,
+     math.max(ciae_diLength + ciae_adxSmoothing,
+     math.max(ciae_atrLength,
+     math.max(ciae_rsiLength,
+     math.max(ciae_volumeLength,
+     math.max(ciae_breakoutLength + 1,
+     math.max(ciae_swingLength + 1,
+     math.max((ciae_pivotLeft + ciae_pivotRight) * 6,
+     math.max(ciae_bbLength, ciae_atrSlopeLength)))))))))
+
+bool ciae_warmupComplete = bar_index >= ciae_warmupBars
+
+bool ciae_analysisReady =
+     ciae_warmupComplete and
+     ciae_dataReady and
+     ciae_directionValid and
+     not na(ciae_rsi) and
+     ciae_configValid
+
+// 🆕 Stricter ranging penalty for 1m
+float ciae_rangePenalty = ciae_regime == 2 ? (ciae_is1m ? 25.0 : 15.0) : 0.0
+float ciae_effMinScore = ciae_minSignalScore + ciae_rangePenalty
+
+
+// ============================================================
+// 09. 🆕 TIME FILTER
+// ============================================================
+
+bool ciae_timeAllowed = true
+if ciae_useTimeFilter
+    int currentHour = hour(time)
+    if ciae_sessionStartHour <= ciae_sessionEndHour
+        ciae_timeAllowed := currentHour >= ciae_sessionStartHour and currentHour < ciae_sessionEndHour
+    else
+        // Overnight session
+        ciae_timeAllowed := currentHour >= ciae_sessionStartHour or currentHour < ciae_sessionEndHour
+
+
+// ============================================================
+// 10. ENTRY TRIGGERS AND CONFIRMATION
+// ============================================================
+
+var int ciae_lastExitBar = na
+var int ciae_consecutiveLosses = 0
+var int ciae_breakerActivatedBar = na
+
+bool ciae_circuitBreakerActive = ciae_useCircuitBreaker and
+     not na(ciae_breakerActivatedBar) and
+     bar_index - ciae_breakerActivatedBar < ciae_breakerCooldown
+
+bool ciae_cooldownOK = na(ciae_lastExitBar) or bar_index - ciae_lastExitBar > ciae_cooldownBars
+
+bool ciae_crossUp = ta.crossover(close, ciae_fastEMA)
+bool ciae_crossDown = ta.crossunder(close, ciae_fastEMA)
+
+float ciae_breakoutHigh = ta.highest(high[1], ciae_breakoutLength)
+float ciae_breakoutLow = ta.lowest(low[1], ciae_breakoutLength)
+bool ciae_donchianUp = ta.crossover(close, ciae_breakoutHigh)
+bool ciae_donchianDown = ta.crossunder(close, ciae_breakoutLow)
+bool ciae_bosUp = ta.crossover(close, ciae_lastSwingHigh)
+bool ciae_bosDown = ta.crossunder(close, ciae_lastSwingLow)
+
+// 🆕 Enhanced pullback with extended lookback
+bool ciae_pullbackLong = ta.lowest(low, ciae_pullbackLookback) <= ciae_fastEMA and
+     close > ciae_fastEMA and close > ciae_slowEMA
+bool ciae_pullbackShort = ta.highest(high, ciae_pullbackLookback) >= ciae_fastEMA and
+     close < ciae_fastEMA and close < ciae_slowEMA
+
+bool ciae_breakoutLong = ciae_donchianUp or ciae_bosUp
+bool ciae_breakoutShort = ciae_donchianDown or ciae_bosDown
+
+bool ciae_longTrigger =
+     (ciae_enableEmaCross and ciae_crossUp) or
+     (ciae_enablePullback and ciae_pullbackLong) or
+     (ciae_enableBreakout and ciae_breakoutLong)
+
+bool ciae_shortTrigger =
+     (ciae_enableEmaCross and ciae_crossDown) or
+     (ciae_enablePullback and ciae_pullbackShort) or
+     (ciae_enableBreakout and ciae_breakoutShort)
+
+// 🆕 Confirmation delay: trigger must have fired N bars ago AND still valid
+var int ciae_longTriggerBar = na
+var int ciae_shortTriggerBar = na
+
+if ciae_longTrigger
+    ciae_longTriggerBar := bar_index
+if ciae_shortTrigger
+    ciae_shortTriggerBar := bar_index
+
+bool ciae_longConfirmed = not na(ciae_longTriggerBar) and
+     bar_index - ciae_longTriggerBar >= ciae_confirmationBars and
+     close > ciae_fastEMA and ciae_fastEMA > ciae_slowEMA
+
+bool ciae_shortConfirmed = not na(ciae_shortTriggerBar) and
+     bar_index - ciae_shortTriggerBar >= ciae_confirmationBars and
+     close < ciae_fastEMA and ciae_fastEMA < ciae_slowEMA
+
+// Reset trigger tracking if invalidated
+if close < ciae_fastEMA
+    ciae_longTriggerBar := na
+if close > ciae_fastEMA
+    ciae_shortTriggerBar := na
+
+bool ciae_longTriggerFinal = ciae_useConfirmationDelay ? ciae_longConfirmed : ciae_longTrigger
+bool ciae_shortTriggerFinal = ciae_useConfirmationDelay ? ciae_shortConfirmed : ciae_shortTrigger
+
+float ciae_candleRange = high - low
+float ciae_closePosition = ciae_candleRange > 0 ? (close - low) / ciae_candleRange : 0.5
+float ciae_bodyRatio = ciae_candleRange > 0 ? math.abs(close - open) / ciae_candleRange : 0.0
+
+bool ciae_bullCandle = close > open
+bool ciae_bearCandle = close < open
+
+// 🆕 Enhanced candle quality: reject doji and weak candles
+bool ciae_strongBullCandle = ciae_bullCandle and ciae_bodyRatio >= 0.4
+bool ciae_strongBearCandle = ciae_bearCandle and ciae_bodyRatio >= 0.4
+
+
+// ============================================================
+// 11. STRUCTURAL STOP CANDIDATES
+// ============================================================
+
+float ciae_previousSwingLow = ta.lowest(low, ciae_swingLength)
+float ciae_previousSwingHigh = ta.highest(high, ciae_swingLength)
+
+// 🆕 Dynamic buffer based on volatility state
+float ciae_effectiveBuffer = ciae_atrExpanding ? ciae_atrBufferHighVol : ciae_atrBuffer
+
+float ciae_longCandidateStop = ciae_previousSwingLow - ciae_atr * ciae_effectiveBuffer
+float ciae_shortCandidateStop = ciae_previousSwingHigh + ciae_atr * ciae_effectiveBuffer
+
+
+// ============================================================
+// 12. COMPOSITE SIGNAL SCORE (0-100)
+// ============================================================
+
+float ciae_longRiskPrice = close - ciae_longCandidateStop
+float ciae_shortRiskPrice = ciae_shortCandidateStop - close
+float ciae_longRiskATR = ciae_safeRatio(ciae_longRiskPrice, ciae_atr)
+float ciae_shortRiskATR = ciae_safeRatio(ciae_shortRiskPrice, ciae_atr)
+
+float ciae_longStructScore = ciae_structure == 1 ? 20.0 : ciae_structure == 0 ? 8.0 : 0.0
+float ciae_shortStructScore = ciae_structure == -1 ? 20.0 : ciae_structure == 0 ? 8.0 : 0.0
+
+float ciae_longTrendScore =
+     (ciae_fastEMA > ciae_slowEMA ? 6.0 : 0.0) +
+     (ciae_slope > 0 ? 4.0 : 0.0) +
+     (close > ciae_slowEMA ? 5.0 : 0.0)
+float ciae_shortTrendScore =
+     (ciae_fastEMA < ciae_slowEMA ? 6.0 : 0.0) +
+     (ciae_slope < 0 ? 4.0 : 0.0) +
+     (close < ciae_slowEMA ? 5.0 : 0.0)
+
+float ciae_longHtfScore = ciae_htfActive ? (ciae_htfBull ? 15.0 : ciae_htfBear ? 0.0 : 6.0) : 8.0
+float ciae_shortHtfScore = ciae_htfActive ? (ciae_htfBear ? 15.0 : ciae_htfBull ? 0.0 : 6.0) : 8.0
+
+float ciae_adxScore = (ciae_adx >= ciae_adxThreshold ? 3.0 : 0.0) + (ciae_adx > ciae_adx[2] ? 2.0 : 0.0)
+float ciae_longMomScore =
+     (ciae_plusDI > ciae_minusDI ? 5.0 : 0.0) +
+     (ciae_rsi >= ciae_rsiBuy ? 5.0 : 0.0) + ciae_adxScore
+float ciae_shortMomScore =
+     (ciae_minusDI > ciae_plusDI ? 5.0 : 0.0) +
+     (ciae_rsi <= ciae_rsiSell ? 5.0 : 0.0) + ciae_adxScore
+
+float ciae_longLocScore =
+     nz(ciae_clamp(1.0 - (close - ciae_fastEMA) / (ciae_maxExtendATR * ciae_atr), 0, 1), 0.0) * 10.0 +
+     (ta.lowest(low, ciae_pullbackLookback) <= ciae_fastEMA ? 5.0 : 0.0)
+float ciae_shortLocScore =
+     nz(ciae_clamp(1.0 - (ciae_fastEMA - close) / (ciae_maxExtendATR * ciae_atr), 0, 1), 0.0) * 10.0 +
+     (ta.highest(high, ciae_pullbackLookback) >= ciae_fastEMA ? 5.0 : 0.0)
+
+float ciae_longCandleScore = ciae_strongBullCandle ?
+     nz(ciae_clamp((ciae_closePosition - ciae_minCandleQuality) / (1.0 - ciae_minCandleQuality), 0, 1), 0.0) * 5.0 +
+     nz(ciae_clamp(ciae_bodyRatio, 0, 1), 0.0) * 5.0 : 0.0
+float ciae_shortCandleScore = ciae_strongBearCandle ?
+     nz(ciae_clamp(((1.0 - ciae_closePosition) - ciae_minCandleQuality) / (1.0 - ciae_minCandleQuality), 0, 1), 0.0) * 5.0 +
+     nz(ciae_clamp(ciae_bodyRatio, 0, 1), 0.0) * 5.0 : 0.0
+
+float ciae_longRoomR = na(ciae_lastSwingHigh) or ciae_lastSwingHigh <= close ? 99.0 :
+     nz(ciae_safeRatio(ciae_lastSwingHigh - close, ciae_longRiskPrice), 0.0)
+float ciae_shortRoomR = na(ciae_lastSwingLow) or ciae_lastSwingLow >= close ? 99.0 :
+     nz(ciae_safeRatio(close - ciae_lastSwingLow, ciae_shortRiskPrice), 0.0)
+float ciae_longRoomScore = ciae_longRoomR >= 1.5 ? 6.0 : ciae_longRoomR >= 1.0 ? 4.0 : ciae_longRoomR >= 0.6 ? 2.0 : 0.0
+float ciae_shortRoomScore = ciae_shortRoomR >= 1.5 ? 6.0 : ciae_shortRoomR >= 1.0 ? 4.0 : ciae_shortRoomR >= 0.6 ? 2.0 : 0.0
+
+float ciae_longRiskScore =
+     not na(ciae_longRiskATR) and ciae_longRiskATR >= 0.4 and ciae_longRiskATR <= 2.0 ? 4.0 :
+     not na(ciae_longRiskATR) and ciae_longRiskATR >= ciae_minRiskATR and ciae_longRiskATR <= ciae_maxRiskATR ? 2.0 : 0.0
+float ciae_shortRiskScore =
+     not na(ciae_shortRiskATR) and ciae_shortRiskATR >= 0.4 and ciae_shortRiskATR <= 2.0 ? 4.0 :
+     not na(ciae_shortRiskATR) and ciae_shortRiskATR >= ciae_minRiskATR and ciae_shortRiskATR <= ciae_maxRiskATR ? 2.0 : 0.0
+
+float ciae_longScore = ciae_direction == 1 ?
+     ciae_longStructScore + ciae_longTrendScore + ciae_longHtfScore + ciae_longMomScore +
+     ciae_longLocScore + ciae_longCandleScore + ciae_longRoomScore + ciae_longRiskScore : 0.0
+
+float ciae_shortScore = ciae_direction == -1 ?
+     ciae_shortStructScore + ciae_shortTrendScore + ciae_shortHtfScore + ciae_shortMomScore +
+     ciae_shortLocScore + ciae_shortCandleScore + ciae_shortRoomScore + ciae_shortRiskScore : 0.0
+
+float ciae_signalQuality = ciae_direction == 1 ? ciae_longScore : ciae_direction == -1 ? ciae_shortScore : 0.0
+
+// 🆕 All filters must pass
+bool ciae_allFiltersPassed = ciae_volumeFilterPass and ciae_volatilityFilterPass and
+     ciae_bbFilterPass and ciae_timeAllowed and not ciae_circuitBreakerActive
+
+bool ciae_longPre = ciae_analysisReady and ciae_direction == 1 and ciae_longTriggerFinal and
+     ciae_allFiltersPassed and ciae_cooldownOK
+
+bool ciae_shortPre = ciae_analysisReady and ciae_direction == -1 and ciae_shortTriggerFinal and
+     ciae_allFiltersPassed and ciae_cooldownOK
+
+bool ciae_longSetup = ciae_longPre and ciae_strongBullCandle and ciae_longScore >= ciae_effMinScore
+bool ciae_shortSetup = ciae_shortPre and ciae_strongBearCandle and ciae_shortScore >= ciae_effMinScore
+
+float ciae_entryQuality = 0.0
+if ciae_direction != 0
+    bool isLong = ciae_direction == 1
+    int passed = 0
+    passed += ciae_analysisReady ? 1 : 0
+    passed += (isLong ? ciae_structure == 1 : ciae_structure == -1) ? 1 : 0
+    passed += (isLong ? ciae_htfLongOK : ciae_htfShortOK) ? 1 : 0
+    passed += (isLong ? (ciae_plusDI > ciae_minusDI and ciae_rsi >= ciae_rsiBuy) : (ciae_minusDI > ciae_plusDI and ciae_rsi <= ciae_rsiSell)) ? 1 : 0
+    passed += (isLong ? ciae_longTriggerFinal : ciae_shortTriggerFinal) ? 1 : 0
+    passed += (isLong ? ciae_strongBullCandle : ciae_strongBearCandle) ? 1 : 0
+    passed += ciae_allFiltersPassed ? 1 : 0
+    passed += ciae_signalQuality >= ciae_effMinScore ? 1 : 0
+    ciae_entryQuality := passed / 8.0 * 100.0
+
+
+// ============================================================
+// 13. TRADE STATE
+// ============================================================
+
+var int ciae_side = 0
+var int ciae_entryBar = na
+
+var float ciae_entry = na
+var float ciae_stop = na
+var float ciae_initialStop = na
+var float ciae_target1 = na
+var float ciae_target2 = na
+var float ciae_target3 = na
+var float ciae_initialRisk = na
+
+var bool ciae_tp1Hit = false
+var bool ciae_tp2Hit = false
+var bool ciae_stopMoved = false
+
+var float ciae_remaining = 0.0
+var float ciae_currentTradeR = 0.0
+var int ciae_entryPath = 0
+var float ciae_entryCostR = 0.0
+
+// Closed-trade statistics by path
+var int ciae_crossTrades = 0
+var int ciae_crossWins = 0
+var float ciae_crossNetR = 0.0
+var int ciae_pullbackTrades = 0
+var int ciae_pullbackWins = 0
+var float ciae_pullbackNetR = 0.0
+var int ciae_breakoutTrades = 0
+var int ciae_breakoutWins = 0
+var float ciae_breakoutNetR = 0.0
+
+// Performance statistics
+var int ciae_totalTrades = 0
+var int ciae_winningTrades = 0
+var int ciae_losingTrades = 0
+var int ciae_breakevenTrades = 0
+
+var float ciae_totalR = 0.0
+var float ciae_grossProfitR = 0.0
+var float ciae_grossLossR = 0.0
+
+var float ciae_equityR = 0.0
+var float ciae_peakEquityR = 0.0
+var float ciae_maxDrawdownR = 0.0
+var float ciae_peakMarkToMarketR = 0.0
+var float ciae_maxMarkToMarketDrawdownR = 0.0
+var float ciae_peakIntrabarEquityR = 0.0
+var float ciae_maxIntrabarDrawdownR = 0.0
+
+// Events
+bool ciae_buyEvent = false
+bool ciae_sellEvent = false
+bool ciae_tp1Event = false
+bool ciae_tp2Event = false
+bool ciae_tp3Event = false
+bool ciae_slEvent = false
+bool ciae_beEvent = false
+bool ciae_reverseExitEvent = false
+bool ciae_timeStopEvent = false
+bool ciae_earlyBuyWarning = false
+bool ciae_earlySellWarning = false
+
+bool ciae_tradeClosed = false
+string ciae_exitText = ""
+float ciae_exitPrice = na
+color ciae_exitColor = color.gray
+
+ciae_earlyBuyWarning :=
+     barstate.isconfirmed and ciae_side == 0 and ciae_longPre and not ciae_strongBullCandle and
+     ciae_longScore >= ciae_effMinScore - 10.0
+
+ciae_earlySellWarning :=
+     barstate.isconfirmed and ciae_side == 0 and ciae_shortPre and not ciae_strongBearCandle and
+     ciae_shortScore >= ciae_effMinScore - 10.0
+
+
+// ============================================================
+// 14. ENTRY EXECUTION
+// ============================================================
+
+if barstate.isconfirmed and ciae_side == 0 and ciae_analysisReady
+    if ciae_longSetup and not na(ciae_longCandidateStop)
+        float risk = close - ciae_longCandidateStop
+        float riskATR = ciae_safeRatio(risk, ciae_atr)
+
+        bool validRisk =
+             risk > syminfo.mintick and
+             not na(riskATR) and
+             riskATR >= ciae_minRiskATR and
+             riskATR <= ciae_maxRiskATR
+
+        if validRisk
+            ciae_side := 1
+            ciae_entryBar := bar_index
+            ciae_entry := close
+            ciae_stop := ciae_longCandidateStop
+            ciae_initialStop := ciae_longCandidateStop
+            ciae_initialRisk := risk
+
+            ciae_target1 := close + risk * ciae_rr1
+            ciae_target2 := close + risk * ciae_rr2
+            ciae_target3 := close + risk * ciae_rr3
+
+            ciae_tp1Hit := ciae_tp1Fraction <= 0.000000001
+            ciae_tp2Hit := ciae_tp2Fraction <= 0.000000001
+            ciae_stopMoved := false
+            ciae_remaining := 1.0
+            ciae_entryPath := ciae_crossUp and ciae_enableEmaCross ? 1 :
+                              ciae_pullbackLong and ciae_enablePullback ? 2 : 3
+            ciae_entryCostR := ciae_safeRatio(ciae_roundTripCostTicks * syminfo.mintick, risk)
+            ciae_currentTradeR := 0.0
+            ciae_buyEvent := true
+
+            // Reset trigger tracking
+            ciae_longTriggerBar := na
+            ciae_shortTriggerBar := na
+
+            if ciae_showLabels
+                string buyPath = ciae_crossUp and ciae_enableEmaCross ? "تقاطع EMA" :
+                                 ciae_pullbackLong and ciae_enablePullback ? "پولبک" : "شکست ساختار"
+                label.new(bar_index, low, "خرید | " + buyPath + "\nامتیاز: " + str.tostring(ciae_longScore, "0") + "\n" + str.tostring(close, format.mintick),
+                          style=label.style_label_up, color=color.green, textcolor=color.white)
+
+    else if ciae_shortSetup and not na(ciae_shortCandidateStop)
+        float risk = ciae_shortCandidateStop - close
+        float riskATR = ciae_safeRatio(risk, ciae_atr)
+
+        bool validRisk =
+             risk > syminfo.mintick and
+             not na(riskATR) and
+             riskATR >= ciae_minRiskATR and
+             riskATR <= ciae_maxRiskATR
+
+        if validRisk
+            ciae_side := -1
+            ciae_entryBar := bar_index
+            ciae_entry := close
+            ciae_stop := ciae_shortCandidateStop
+            ciae_initialStop := ciae_shortCandidateStop
+            ciae_initialRisk := risk
+
+            ciae_target1 := close - risk * ciae_rr1
+            ciae_target2 := close - risk * ciae_rr2
+            ciae_target3 := close - risk * ciae_rr3
+
+            ciae_tp1Hit := ciae_tp1Fraction <= 0.000000001
+            ciae_tp2Hit := ciae_tp2Fraction <= 0.000000001
+            ciae_stopMoved := false
+            ciae_remaining := 1.0
+            ciae_entryPath := ciae_crossDown and ciae_enableEmaCross ? 1 :
+                              ciae_pullbackShort and ciae_enablePullback ? 2 : 3
+            ciae_entryCostR := ciae_safeRatio(ciae_roundTripCostTicks * syminfo.mintick, risk)
+            ciae_currentTradeR := 0.0
+            ciae_sellEvent := true
+
+            // Reset trigger tracking
+            ciae_longTriggerBar := na
+            ciae_shortTriggerBar := na
+
+            if ciae_showLabels
+                string sellPath = ciae_crossDown and ciae_enableEmaCross ? "تقاطع EMA" :
+                                  ciae_pullbackShort and ciae_enablePullback ? "پولبک" : "شکست ساختار"
+                label.new(bar_index, high, "فروش | " + sellPath + "\nامتیاز: " + str.tostring(ciae_shortScore, "0") + "\n" + str.tostring(close, format.mintick),
+                          style=label.style_label_down, color=color.red, textcolor=color.white)
+
+
+// ============================================================
+// 15. OPPOSITE DIRECTION PERSISTENCE
+// ============================================================
+
+int ciae_bearishBarsRaw = ta.barssince(ciae_direction != -1)
+int ciae_bullishBarsRaw = ta.barssince(ciae_direction != 1)
+
+int ciae_bearCount =
+     ciae_direction == -1 ?
+     (na(ciae_bearishBarsRaw) ? bar_index + 1 : ciae_bearishBarsRaw) : 0
+
+int ciae_bullCount =
+     ciae_direction == 1 ?
+     (na(ciae_bullishBarsRaw) ? bar_index + 1 : ciae_bullishBarsRaw) : 0
+
+bool ciae_confirmedBearish =
+     ciae_direction == -1 and
+     ciae_bearCount >= ciae_exitConfirmBars
+
+bool ciae_confirmedBullish =
+     ciae_direction == 1 and
+     ciae_bullCount >= ciae_exitConfirmBars
+
+
+// ============================================================
+// 16. TRADE MANAGEMENT
+// ============================================================
+
+if barstate.isconfirmed and
+     ciae_side != 0 and
+     not na(ciae_entryBar) and
+     bar_index > ciae_entryBar and
+     not na(ciae_initialRisk) and
+     ciae_initialRisk > 0
+
+    bool stopTouched =
+         (ciae_side == 1 and low <= ciae_stop) or
+         (ciae_side == -1 and high >= ciae_stop)
+
+    if stopTouched
+        bool gapThroughStop =
+             (ciae_side == 1 and open < ciae_stop) or
+             (ciae_side == -1 and open > ciae_stop)
+        float stopFillPrice = gapThroughStop ? open : ciae_stop
+        float exitR = ciae_side * (stopFillPrice - ciae_entry) / ciae_initialRisk
+        ciae_currentTradeR += ciae_remaining * exitR
+
+        bool isBreakeven = ciae_stopMoved and not gapThroughStop
+
+        if isBreakeven
+            ciae_beEvent := true
+            ciae_exitText := "خروج سر به سر"
+            ciae_exitColor := color.orange
+        else
+            ciae_slEvent := true
+            ciae_exitText := gapThroughStop ? "حد ضرر / خروج با گپ" : "حد ضرر"
+            ciae_exitColor := color.red
+
+        ciae_exitPrice := stopFillPrice
+        ciae_tradeClosed := true
+
+    else
+        bool hitTP1 =
+             not ciae_tp1Hit and
+             ((ciae_side == 1 and high >= ciae_target1) or
+              (ciae_side == -1 and low <= ciae_target1))
+
+        bool hitTP2 =
+             ciae_tp1Hit and
+             not ciae_tp2Hit and
+             ((ciae_side == 1 and high >= ciae_target2) or
+              (ciae_side == -1 and low <= ciae_target2))
+
+        bool hitTP3 =
+             ciae_tp1Hit and
+             ciae_tp2Hit and
+             ((ciae_side == 1 and high >= ciae_target3) or
+              (ciae_side == -1 and low <= ciae_target3))
+
+        bool sameBarBE =
+             ciae_breakEvenAfterTP1 and
+             hitTP1 and
+             ((ciae_side == 1 and low <= ciae_entry) or
+              (ciae_side == -1 and high >= ciae_entry))
+
+        if hitTP1
+            ciae_tp1Hit := true
+            ciae_tp1Event := true
+
+            float tp1Fill = ciae_side == 1 ? math.max(open, ciae_target1) : math.min(open, ciae_target1)
+            float tp1R = ciae_side * (tp1Fill - ciae_entry) / ciae_initialRisk
+            float tp1ExitFraction = math.min(ciae_tp1Fraction, ciae_remaining)
+
+            ciae_currentTradeR += tp1ExitFraction * tp1R
+            ciae_remaining := math.max(0.0, ciae_remaining - tp1ExitFraction)
+
+            if ciae_breakEvenAfterTP1
+                ciae_stop := ciae_entry
+                ciae_stopMoved := true
+
+            if ciae_showLabels
+                label.new(bar_index, tp1Fill, "هدف ۱\nخروج جزئی",
+                          style=label.style_label_left, color=color.green, textcolor=color.white)
+
+            if sameBarBE and ciae_remaining > 0.000000001
+                ciae_beEvent := true
+                ciae_exitText := "خروج سر به سر"
+                ciae_exitPrice := ciae_entry
+                ciae_exitColor := color.orange
+                ciae_tradeClosed := true
+            else if ciae_remaining <= 0.000000001
+                ciae_tradeClosed := true
+
+        else if hitTP2
+            ciae_tp2Hit := true
+            ciae_tp2Event := true
+
+            float tp2Fill = ciae_side == 1 ? math.max(open, ciae_target2) : math.min(open, ciae_target2)
+            float tp2R = ciae_side * (tp2Fill - ciae_entry) / ciae_initialRisk
+            float tp2ExitFraction = math.min(ciae_tp2Fraction, ciae_remaining)
+
+            ciae_currentTradeR += tp2ExitFraction * tp2R
+            ciae_remaining := math.max(0.0, ciae_remaining - tp2ExitFraction)
+
+            if ciae_showLabels
+                label.new(bar_index, tp2Fill, "هدف ۲\nخروج جزئی",
+                          style=label.style_label_left, color=color.green, textcolor=color.white)
+
+            if ciae_remaining <= 0.000000001
+                ciae_tradeClosed := true
+
+        else if hitTP3
+            float tp3Fill = ciae_side == 1 ? math.max(open, ciae_target3) : math.min(open, ciae_target3)
+            float tp3R = ciae_side * (tp3Fill - ciae_entry) / ciae_initialRisk
+            ciae_currentTradeR += ciae_remaining * tp3R
+            ciae_tp3Event := true
+
+            ciae_exitText := "هدف ۳ / خروج نهایی"
+            ciae_exitPrice := tp3Fill
+            ciae_exitColor := color.green
+            ciae_tradeClosed := true
+
+        // 🆕 Time-based stop
+        else if ciae_useTimeStop
+            int barsInTrade = bar_index - ciae_entryBar
+            float currentR = ciae_side * (close - ciae_entry) / ciae_initialRisk
+
+            if barsInTrade >= ciae_maxBarsInTrade and currentR < ciae_minProfitToHold
+                ciae_currentTradeR += ciae_remaining * currentR
+                ciae_timeStopEvent := true
+                ciae_exitText := "خروج زمانی (بدون پیشرفت)"
+                ciae_exitPrice := close
+                ciae_exitColor := color.gray
+                ciae_tradeClosed := true
+
+        // Direction reversal exit
+        if not ciae_tradeClosed and
+             ((ciae_side == 1 and ciae_confirmedBearish) or
+              (ciae_side == -1 and ciae_confirmedBullish))
+
+            float reverseExitR = ciae_side * (close - ciae_entry) / ciae_initialRisk
+            ciae_currentTradeR += ciae_remaining * reverseExitR
+            ciae_reverseExitEvent := true
+
+            ciae_exitText := "خروج به‌دلیل تغییر جهت"
+            ciae_exitPrice := close
+            ciae_exitColor := color.orange
+            ciae_tradeClosed := true
+
+
+// ============================================================
+// 17. SINGLE TRADE FINALIZER
+// ============================================================
+
+if ciae_tradeClosed
+    ciae_currentTradeR -= nz(ciae_entryCostR, 0.0)
+
+    if ciae_entryPath == 1
+        ciae_crossTrades += 1
+        ciae_crossNetR += ciae_currentTradeR
+        if ciae_currentTradeR > 0
+            ciae_crossWins += 1
+    else if ciae_entryPath == 2
+        ciae_pullbackTrades += 1
+        ciae_pullbackNetR += ciae_currentTradeR
+        if ciae_currentTradeR > 0
+            ciae_pullbackWins += 1
+    else if ciae_entryPath == 3
+        ciae_breakoutTrades += 1
+        ciae_breakoutNetR += ciae_currentTradeR
+        if ciae_currentTradeR > 0
+            ciae_breakoutWins += 1
+
+    ciae_totalTrades += 1
+    ciae_totalR += ciae_currentTradeR
+    ciae_equityR += ciae_currentTradeR
+
+    if ciae_currentTradeR > 0
+        ciae_winningTrades += 1
+        ciae_grossProfitR += ciae_currentTradeR
+        ciae_consecutiveLosses := 0
+    else if ciae_currentTradeR < 0
+        ciae_losingTrades += 1
+        ciae_grossLossR += math.abs(ciae_currentTradeR)
+        ciae_consecutiveLosses += 1
+
+        // 🆕 Circuit breaker activation
+        if ciae_useCircuitBreaker and ciae_consecutiveLosses >= ciae_maxConsecutiveLosses
+            ciae_breakerActivatedBar := bar_index
+    else
+        ciae_breakevenTrades += 1
+        ciae_consecutiveLosses := 0
+
+    ciae_peakEquityR := math.max(ciae_peakEquityR, ciae_equityR)
+    ciae_maxDrawdownR := math.max(ciae_maxDrawdownR, ciae_peakEquityR - ciae_equityR)
+
+    if ciae_showLabels and ciae_exitText != "" and not na(ciae_exitPrice)
+        label.new(bar_index, ciae_exitPrice,
+                  ciae_exitText + "\nR خالص: " + str.tostring(ciae_currentTradeR, "0.00"),
+                  style=label.style_label_left, color=ciae_exitColor, textcolor=color.white)
+
+    ciae_lastExitBar := bar_index
+    ciae_side := 0
+    ciae_remaining := 0.0
+
+
+// ============================================================
+// 18. MARK-TO-MARKET DRAWDOWN
+// ============================================================
+
+float ciae_openCostR = ciae_side != 0 ? nz(ciae_entryCostR, 0.0) : 0.0
+float ciae_unrealizedCloseR = 0.0
+
+if ciae_side != 0 and not na(ciae_initialRisk) and ciae_initialRisk > 0
+    float closeR = ciae_side * (close - ciae_entry) / ciae_initialRisk
+    ciae_unrealizedCloseR := ciae_remaining * closeR
+
+float ciae_markToMarketEquityR =
+     ciae_equityR + (ciae_side != 0 ? ciae_currentTradeR + ciae_unrealizedCloseR - ciae_openCostR : 0.0)
+
+ciae_peakMarkToMarketR := math.max(ciae_peakMarkToMarketR, ciae_markToMarketEquityR)
+ciae_maxMarkToMarketDrawdownR := math.max(
+     ciae_maxMarkToMarketDrawdownR,
+     ciae_peakMarkToMarketR - ciae_markToMarketEquityR)
+
+float ciae_intrabarAdverseR = 0.0
+if ciae_side != 0 and not na(ciae_initialRisk) and ciae_initialRisk > 0 and
+     not na(ciae_entryBar) and bar_index > ciae_entryBar
+    float adversePrice = ciae_side == 1 ? low : high
+    float adverseOpenR = ciae_side * (adversePrice - ciae_entry) / ciae_initialRisk
+    ciae_intrabarAdverseR := ciae_remaining * adverseOpenR
+
+float ciae_intrabarEquityR = ciae_equityR +
+     (ciae_side != 0 ? ciae_currentTradeR + ciae_intrabarAdverseR - ciae_openCostR : 0.0)
+ciae_peakIntrabarEquityR := math.max(ciae_peakIntrabarEquityR, ciae_intrabarEquityR)
+ciae_maxIntrabarDrawdownR := math.max(
+     ciae_maxIntrabarDrawdownR,
+     ciae_peakIntrabarEquityR - ciae_intrabarEquityR)
+
+
+// ============================================================
+// 19. PERFORMANCE METRICS
+// ============================================================
+
+float ciae_winRate =
+     ciae_totalTrades > 0 ?
+     ciae_winningTrades * 100.0 / ciae_totalTrades : 0.0
+
+float ciae_averageR =
+     ciae_totalTrades > 0 ?
+     ciae_totalR / ciae_totalTrades : 0.0
+
+float ciae_profitFactor =
+     ciae_grossLossR > 0 ?
+     ciae_grossProfitR / ciae_grossLossR : na
+
+plot(ciae_biasPct, title="امتیاز جهت بازار", display=display.data_window)
+plot(ciae_structure, title="ساختار بازار", display=display.data_window)
+plot(ciae_longScore, title="امتیاز سیگنال خرید", display=display.data_window)
+plot(ciae_shortScore, title="امتیاز سیگنال فروش", display=display.data_window)
+plot(ciae_totalR, title="مجموع R خالص", display=display.data_window)
+plot(ciae_winRate, title="نرخ برد %", display=display.data_window)
+plot(ciae_averageR, title="میانگین R", display=display.data_window)
+plot(ciae_profitFactor, title="فاکتور سود", display=display.data_window)
+plot(ciae_maxDrawdownR, title="حداکثر افت (معاملات بسته)", display=display.data_window)
+plot(ciae_maxMarkToMarketDrawdownR, title="حداکثر افت (ارزش‌گذاری بسته کندل)", display=display.data_window)
+plot(ciae_maxIntrabarDrawdownR, title="حداکثر افت (درون‌کندلی)", display=display.data_window)
+plot(ciae_totalTrades, title="تعداد کل معاملات", display=display.data_window)
+plot(ciae_atrChange, title="تغییر ATR (درصد)", display=display.data_window)
+plot(ciae_bbWidthPct, title="پهنای BB (درصد)", display=display.data_window)
+plot(ciae_consecutiveLosses, title="ضررهای متوالی", display=display.data_window)
+
+
+// ============================================================
+// 20. CHART DISPLAY
+// ============================================================
+
+plot(ciae_showEMA ? ciae_fastEMA : na, title="EMA سریع", color=color.aqua)
+plot(ciae_showEMA ? ciae_slowEMA : na, title="EMA کند", color=color.orange)
+
+plot(ciae_showBB ? ciae_bbUpper : na, title="BB بالا", color=color.new(color.gray, 70))
+plot(ciae_showBB ? ciae_bbLower : na, title="BB پایین", color=color.new(color.gray, 70))
+
+plot(ciae_showLevels and ciae_side != 0 ? ciae_entry : na,
+     title="نقطه ورود", color=color.blue, linewidth=2, style=plot.style_linebr)
+
+plot(ciae_showLevels and ciae_side != 0 ? ciae_stop : na,
+     title="حد ضرر", color=color.red, linewidth=2, style=plot.style_linebr)
+
+plot(ciae_showLevels and ciae_side != 0 ? ciae_target1 : na,
+     title="هدف ۱", color=color.new(color.green, 35), style=plot.style_linebr)
+
+plot(ciae_showLevels and ciae_side != 0 ? ciae_target2 : na,
+     title="هدف ۲", color=color.new(color.green, 20), style=plot.style_linebr)
+
+plot(ciae_showLevels and ciae_side != 0 ? ciae_target3 : na,
+     title="هدف ۳", color=color.green, linewidth=2, style=plot.style_linebr)
+
+plotshape(ciae_showStructure and not na(ciae_pivotHigh), title="سوینگ سقف", style=shape.circle,
+          location=location.abovebar, color=color.new(color.gray, 30), size=size.tiny, offset=-ciae_pivotRight)
+
+plotshape(ciae_showStructure and not na(ciae_pivotLow), title="سوینگ کف", style=shape.circle,
+          location=location.belowbar, color=color.new(color.gray, 30), size=size.tiny, offset=-ciae_pivotRight)
+
+plotshape(ciae_buyEvent, title="سیگنال خرید", style=shape.triangleup,
+          location=location.belowbar, color=color.green, text="خرید",
+          textcolor=color.white, size=size.small)
+
+plotshape(ciae_sellEvent, title="سیگنال فروش", style=shape.triangledown,
+          location=location.abovebar, color=color.red, text="فروش",
+          textcolor=color.white, size=size.small)
+
+plotshape(ciae_slEvent, title="برخورد حد ضرر", style=shape.xcross,
+          location=location.abovebar, color=color.red, text="حد ضرر", size=size.small)
+
+plotshape(ciae_beEvent, title="خروج سر به سر", style=shape.xcross,
+          location=location.abovebar, color=color.orange, text="سر به سر", size=size.small)
+
+plotshape(ciae_tp3Event, title="هدف ۳", style=shape.diamond,
+          location=location.abovebar, color=color.green, text="هدف ۳", size=size.small)
+
+plotshape(ciae_reverseExitEvent, title="خروج به‌دلیل تغییر جهت", style=shape.circle,
+          location=location.abovebar, color=color.orange, text="خروج", size=size.tiny)
+
+plotshape(ciae_timeStopEvent, title="خروج زمانی", style=shape.xcross,
+          location=location.abovebar, color=color.gray, text="زمان", size=size.tiny)
+
+// 🆕 Circuit breaker visual warning
+bgcolor(ciae_circuitBreakerActive ? color.new(color.red, 95) : na, title="محافظ ضرر فعال")
+
+
+// ============================================================
+// 21. 🆕 ENHANCED STATUS PANEL
+// ============================================================
+
+color ciae_bgDark = color.rgb(16, 20, 28)
+color ciae_bgHeader = color.rgb(30, 38, 52)
+color ciae_labelColor = color.rgb(165, 176, 192)
+color ciae_greenText = color.rgb(46, 204, 113)
+color ciae_redText = color.rgb(255, 82, 82)
+color ciae_yellowText = color.rgb(255, 193, 7)
+color ciae_grayText = color.rgb(150, 158, 170)
+
+var table ciae_panel = table.new(position.bottom_right, 2, 15,
+     bgcolor=ciae_bgDark, border_color=color.rgb(65, 75, 92), border_width=1,
+     frame_color=color.rgb(65, 75, 92), frame_width=1)
+
+if barstate.islast
+    if ciae_showPanel
+        color regimeColor =
+             ciae_regime == 1 ? ciae_greenText :
+             ciae_regime == 2 ? ciae_yellowText :
+             ciae_regime == 3 ? ciae_yellowText : ciae_grayText
+
+        color directionColor =
+             ciae_direction == 1 ? ciae_greenText :
+             ciae_direction == -1 ? ciae_redText : ciae_grayText
+
+        color adxColor = not na(ciae_adx) and ciae_adx >= ciae_adxThreshold ? ciae_greenText : ciae_redText
+        color entryQualityColor = ciae_entryQuality >= 75 ? ciae_greenText : ciae_redText
+        color signalQualityColor = ciae_signalQuality >= ciae_effMinScore ? ciae_greenText : ciae_redText
+
+        string adxText = na(ciae_adx) ? "—" : str.tostring(ciae_adx, "0.0")
+
+        string tradeText =
+             ciae_side == 1 ? "خرید" :
+             ciae_side == -1 ? "فروش" : "بدون معامله"
+
+        color tradeColor =
+             ciae_side == 1 ? ciae_greenText :
+             ciae_side == -1 ? ciae_redText : ciae_grayText
+
+        // 🆕 Filter status
+        color filterColor = ciae_allFiltersPassed ? ciae_greenText : ciae_redText
+        string filterText = ciae_allFiltersPassed ? "✓ همه" : "✗ مسدود"
+
+        // 🆕 Volatility status
+        string volText = ciae_atrExpanding ? "✓ رو به رشد" : "✗ کاهشی"
+        color volColor = ciae_atrExpanding ? ciae_greenText : ciae_redText
+
+        table.cell(ciae_panel, 0, 0, "CIAE Enhanced", bgcolor=ciae_bgHeader, text_color=color.white, text_size=size.small)
+        table.cell(ciae_panel, 1, 0, "v1.5.0", bgcolor=ciae_bgHeader, text_color=color.white, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 1, "رژیم بازار", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 1, ciae_regimeName(ciae_regime), bgcolor=ciae_bgDark, text_color=regimeColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 2, "روند بازار", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 2, ciae_directionName(ciae_direction), bgcolor=ciae_bgDark, text_color=directionColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 3, "قدرت روند (ADX)", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 3, adxText, bgcolor=ciae_bgDark, text_color=adxColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 4, "وضعیت نوسان", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 4, volText, bgcolor=ciae_bgDark, text_color=volColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 5, "فیلترها", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 5, filterText, bgcolor=ciae_bgDark, text_color=filterColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 6, "کیفیت ورود", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 6, str.tostring(ciae_entryQuality, "0") + "%", bgcolor=ciae_bgDark, text_color=entryQualityColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 7, "کیفیت سیگنال", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 7, str.tostring(ciae_signalQuality, "0") + "%", bgcolor=ciae_bgDark, text_color=signalQualityColor, text_size=size.small)
+
+        table.cell(ciae_panel, 0, 8, "جهت معامله", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+        table.cell(ciae_panel, 1, 8, tradeText, bgcolor=ciae_bgDark, text_color=tradeColor, text_size=size.small)
+
+        // 🆕 Circuit breaker status
+        if ciae_circuitBreakerActive
+            table.cell(ciae_panel, 0, 9, "⚠ محافظ ضرر", bgcolor=color.new(color.red, 70), text_color=color.white, text_size=size.small)
+            table.cell(ciae_panel, 1, 9, str.tostring(ciae_consecutiveLosses) + " ضرر", bgcolor=color.new(color.red, 70), text_color=color.white, text_size=size.small)
+        else
+            table.clear(ciae_panel, 0, 9, 1, 9)
+
+        if ciae_side != 0
+            string stopSuffix = ciae_stopMoved ? " (سر به سر)" : ""
+            string tp1Text = (ciae_tp1Hit and ciae_tp1Fraction > 0.000000001 ? "✓ " : "") + str.tostring(ciae_target1, format.mintick)
+            string tp2Text = (ciae_tp2Hit and ciae_tp2Fraction > 0.000000001 ? "✓ " : "") + str.tostring(ciae_target2, format.mintick)
+
+            int row = ciae_circuitBreakerActive ? 10 : 9
+
+            table.cell(ciae_panel, 0, row, "نقطه ورود", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+            table.cell(ciae_panel, 1, row, str.tostring(ciae_entry, format.mintick), bgcolor=ciae_bgDark, text_color=color.aqua, text_size=size.small)
+
+            table.cell(ciae_panel, 0, row + 1, "حد ضرر", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+            table.cell(ciae_panel, 1, row + 1, str.tostring(ciae_stop, format.mintick) + stopSuffix, bgcolor=ciae_bgDark, text_color=ciae_redText, text_size=size.small)
+
+            table.cell(ciae_panel, 0, row + 2, "حد سود ۱", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+            table.cell(ciae_panel, 1, row + 2, tp1Text, bgcolor=ciae_bgDark, text_color=ciae_greenText, text_size=size.small)
+
+            table.cell(ciae_panel, 0, row + 3, "حد سود ۲", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+            table.cell(ciae_panel, 1, row + 3, tp2Text, bgcolor=ciae_bgDark, text_color=ciae_greenText, text_size=size.small)
+
+            table.cell(ciae_panel, 0, row + 4, "حد سود نهایی", bgcolor=ciae_bgDark, text_color=ciae_labelColor, text_size=size.small)
+            table.cell(ciae_panel, 1, row + 4, str.tostring(ciae_target3, format.mintick), bgcolor=ciae_bgDark, text_color=ciae_greenText, text_size=size.small)
+        else
+            table.clear(ciae_panel, 0, 9, 1, 14)
+    else
+        table.clear(ciae_panel, 0, 0, 1, 14)
+
+
+// ============================================================
+// 22. ALERTS
+// ============================================================
+
+bool ciae_configErrorNow = not ciae_configValid
+bool ciae_priceErrorNow = ciae_warmupComplete and not ciae_priceOK
+bool ciae_atrErrorNow = ciae_warmupComplete and ciae_priceOK and not ciae_atrOK
+bool ciae_qualityErrorNow = ciae_warmupComplete and ciae_priceOK and ciae_atrOK and ciae_dataQuality < ciae_minDataQuality
+bool ciae_volumeBlockNow = ciae_analysisReady and ciae_useVolumeFilter and not ciae_volumeQualified
+
+alertcondition(ciae_buyEvent, "سیگنال خرید CIAE", "CIAE v1.5: سیگنال خرید تاییدشده | امتیاز: {{plot(\"امتیاز سیگنال خرید\")}}")
+alertcondition(ciae_sellEvent, "سیگنال فروش CIAE", "CIAE v1.5: سیگنال فروش تاییدشده | امتیاز: {{plot(\"امتیاز سیگنال فروش\")}}")
+
+alertcondition(ciae_tp1Event, "هدف ۱ CIAE", "CIAE v1.5: هدف ۱ فعال شد.")
+alertcondition(ciae_tp2Event, "هدف ۲ CIAE", "CIAE v1.5: هدف ۲ فعال شد.")
+alertcondition(ciae_tp3Event, "هدف ۳ CIAE", "CIAE v1.5: هدف نهایی فعال شد.")
+
+alertcondition(ciae_slEvent, "حد ضرر CIAE", "CIAE v1.5: حد ضرر فعال شد.")
+alertcondition(ciae_beEvent, "سر به سر CIAE", "CIAE v1.5: خروج سر به سر.")
+alertcondition(ciae_reverseExitEvent, "خروج تغییر جهت CIAE", "CIAE v1.5: خروج به‌دلیل جهت مخالف.")
+alertcondition(ciae_timeStopEvent, "خروج زمانی CIAE", "CIAE v1.5: خروج زمانی (بدون پیشرفت).")
+
+alertcondition(ciae_earlyBuyWarning, "پیش‌هشدار خرید CIAE",
+     "CIAE v1.5: شرایط خرید برقرار است اما کیفیت کندل تایید نشد.")
+alertcondition(ciae_earlySellWarning, "پیش‌هشدار فروش CIAE",
+     "CIAE v1.5: شرایط فروش برقرار است اما کیفیت کندل تایید نشد.")
+
+alertcondition(ciae_circuitBreakerActive and not ciae_circuitBreakerActive[1], "محافظ ضرر CIAE",
+     "CIAE v1.5: محافظ ضررهای متوالی فعال شد. معاملات متوقف شدند.")
+
+alertcondition(ciae_configErrorNow and not ciae_configErrorNow[1], "خطای تنظیمات CIAE",
+     "CIAE v1.5: تنظیمات نامعتبر است.")
+alertcondition(ciae_priceErrorNow and not ciae_priceErrorNow[1], "خطای داده قیمت CIAE",
+     "CIAE v1.5: اعتبارسنجی داده قیمت ناموفق بود.")
+alertcondition(ciae_atrErrorNow and not ciae_atrErrorNow[1], "خطای داده ATR CIAE",
+     "CIAE v1.5: داده ATR در دسترس یا معتبر نیست.")
+alertcondition(ciae_qualityErrorNow and not ciae_qualityErrorNow[1], "کیفیت پایین داده CIAE",
+     "CIAE v1.5: کیفیت داده کمتر از حد تعیین‌شده است.")
+alertcondition(ciae_volumeBlockNow and not ciae_volumeBlockNow[1], "مسدود شدن با فیلتر حجم CIAE",
+     "CIAE v1.5: فیلتر حجم ورود را مسدود کرده است.")

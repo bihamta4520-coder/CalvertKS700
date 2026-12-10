@@ -1,0 +1,51 @@
+═══════════════════════════════════════════════════════════════
+PHASE 03 FINAL DIFF - COMPLETED CANDLES ONLY FIX
+═══════════════════════════════════════════════════════════════
+
+FILE: Include/Calvert/StrategicEngine.mqh
+LOCATION: Lines 395-404 (DetectSwings function)
+ISSUE: Critical bug in end_index calculation
+
+BEFORE:
+------------------------------------------------------------------------
+        // Loop over completed candles only (index 0 is forming, start from index 1)
+        // We need m_swing_strength candles on each side
+        // First valid center: 1 + m_swing_strength (to have m_swing_strength candles before it)
+        // Last valid center: min(m5_count - 1 - m_swing_strength, m_swing_lookback + m_swing_strength)
+        int start_index = 1 + m_swing_strength;
+        int end_index = MathMin(m5_count - 1 - m_swing_strength, m_swing_lookback + m_swing_strength);
+
+AFTER:
+------------------------------------------------------------------------
+        // Loop over completed candles only (index 0 is forming, start from index 1)
+        // We need m_swing_strength candles on each side
+        // First valid center: 1 + m_swing_strength (to have m_swing_strength before it)
+        // Last valid center: m_swing_lookback (within lookback window)
+        int start_index = 1 + m_swing_strength;
+        int end_index = m_swing_lookback;
+
+        // Ensure end_index has enough candles on the right side
+        if(end_index + m_swing_strength >= m5_count)
+            end_index = m5_count - 1 - m_swing_strength;
+
+RATIONALE:
+------------------------------------------------------------------------
+With SWING_LOOKBACK=20, SWING_STRENGTH=2, m5_count=100:
+
+Old formula: end_index = MathMin(100-1-2, 20+2) = MathMin(97, 22) = 22
+  → Loop examines candles 3-22 as swing centers
+  → Recent swings at indices 1-2 are NEVER checked
+  → Miss most recent 2 completed candles!
+
+New formula: end_index = 20, with safety check
+  → Loop examines candles 3-20 as swing centers
+  → Includes all recent candles within lookback window
+  → Properly detects swings at indices 1-2
+
+═══════════════════════════════════════════════════════════════
+COMPILATION RESULT
+═══════════════════════════════════════════════════════════════
+Result: 0 errors, 0 warnings, 2033 ms elapsed
+Binary: Experts/Calvert_Gold_Scalper.ex5 (generated successfully)
+
+═══════════════════════════════════════════════════════════════

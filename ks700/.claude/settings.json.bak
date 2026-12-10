@@ -1,0 +1,29 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:20128",
+    "ANTHROPIC_AUTH_TOKEN": "sk-9522f3b1672393ee-dc3089-d7006115",
+    "ANTHROPIC_MODEL": "calvert",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "calvert",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "calvert",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "calvert",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "131072",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits"
+  },
+  "maxEffortLevel": "medium",
+  "theme": "auto",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/media/sajad/Windows3/ominrouter/.claude/scripts/backup-history.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

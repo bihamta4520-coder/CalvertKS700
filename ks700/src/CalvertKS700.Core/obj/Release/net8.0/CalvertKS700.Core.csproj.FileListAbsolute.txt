@@ -1,0 +1,12 @@
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/bin/Release/net8.0/CalvertKS700.Core.deps.json
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/bin/Release/net8.0/CalvertKS700.Core.dll
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/bin/Release/net8.0/CalvertKS700.Core.pdb
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.csproj.AssemblyReference.cache
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.GeneratedMSBuildEditorConfig.editorconfig
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.AssemblyInfoInputs.cache
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.AssemblyInfo.cs
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.csproj.CoreCompileInputs.cache
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.dll
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/refint/CalvertKS700.Core.dll
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.pdb
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/ref/CalvertKS700.Core.dll

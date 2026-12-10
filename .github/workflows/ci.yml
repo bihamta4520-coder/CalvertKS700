@@ -33,8 +33,9 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Skipping workload restore (global.json pins SDK 8) ==="
-          # dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
+          echo "=== Installing Windows Desktop workload ==="
+          dotnet workload install wasm-tools --verbosity d 2>&1 || true
+          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d 2>&1 || true
           echo "=== Workloads after ==="
           dotnet workload list
 
@@ -118,8 +119,9 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Skipping workload restore (global.json pins SDK 8) ==="
-          # dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
+          echo "=== Installing Windows Desktop workload ==="
+          dotnet workload install wasm-tools --verbosity d 2>&1 || true
+          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d 2>&1 || true
           echo "=== Workloads after ==="
           dotnet workload list
 

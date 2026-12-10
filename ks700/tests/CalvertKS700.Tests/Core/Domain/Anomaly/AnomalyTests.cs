@@ -146,7 +146,7 @@ public sealed class AnomalyIdGeneratorTests
     }
 
     [Fact]
-    public void ThreadSafety_ConcurrentAccessProducesUniqueIds()
+    public async Task ThreadSafety_ConcurrentAccessProducesUniqueIdsAsync()
     {
         // Arrange
         var generator = new AnomalyIdGenerator();
@@ -163,7 +163,7 @@ public sealed class AnomalyIdGeneratorTests
             }
         })).ToArray();
 
-        System.Threading.Tasks.Task.WaitAll(tasks);
+        await System.Threading.Tasks.Task.WhenAll(tasks);
 
         // Assert
         results.Should().HaveCount(threads * iterations);

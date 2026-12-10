@@ -23,7 +23,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-version: '8.0.100'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
@@ -32,9 +32,9 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Restoring required workloads ==="
-          dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
-          echo "=== Workloads after install ==="
+          echo "=== Skipping workload restore (global.json pins SDK 8) ==="
+          # dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
+          echo "=== Workloads after ==="
           dotnet workload list
 
       - name: Restore dependencies
@@ -105,7 +105,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-version: '8.0.100'
 
       - name: Install Windows Desktop workload (Windows only)
         if: runner.os == 'Windows'
@@ -114,9 +114,9 @@ jobs:
           dotnet --info
           echo "=== Workloads before install ==="
           dotnet workload list
-          echo "=== Restoring required workloads ==="
-          dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
-          echo "=== Workloads after install ==="
+          echo "=== Skipping workload restore (global.json pins SDK 8) ==="
+          # dotnet workload restore ${{ env.SOLUTION_FILE }} --verbosity d 2>&1
+          echo "=== Workloads after ==="
           dotnet workload list
 
       - name: Restore dependencies

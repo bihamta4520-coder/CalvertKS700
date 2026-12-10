@@ -1,0 +1,44 @@
+; Backtest Configuration for Phase 04 - Entry/Exit Logic Test
+; Generated: 2026-12-01
+; Testing: Entry decisions (BUY/SELL/REJECT), Exit conditions (SL/TP/Reversal/Time)
+; Using date range with available tick data (XAUUSD ticks begin 2026.02.04)
+
+[Tester]
+Expert=Calvert_Gold_Scalper.ex5
+Symbol=XAUUSD
+Period=M1
+Model=4
+FromDate=2026.03.01
+ToDate=2026.03.15
+Optimization=0
+OptimizationCriterion=0
+Deposit=10000
+Currency=USD
+Leverage=100
+ExecutionMode=0
+Visual=false
+ShutdownTerminal=true
+
+[TesterInputs]
+; === CALVERT GOLD SCALPER - Core Settings ===
+Inp_Symbol=XAUUSD
+Inp_MagicNumber=13276787
+Inp_EnableLiveTrading=false
+; === Risk Management ===
+Inp_RiskPerTrade=0.25
+Inp_MaxAggregateRisk=1.25
+Inp_MaxPositions=5
+; === Spread Protection ===
+Inp_SpreadCheck=true
+Inp_MaxSpreadMult=3.0
+Inp_MaxSpreadPoints=50
+; === Engine Selection ===
+Inp_UseM5Engine=true
+Inp_UseM1Engine=true
+Inp_UseSecondsEngine=true
+; === Signal Quality ===
+Inp_MinSignalScore=60
+Inp_WaitSignalScore=70
+Inp_QualitySignalScore=80
+; === Execution ===
+Inp_MaxSlippage=10

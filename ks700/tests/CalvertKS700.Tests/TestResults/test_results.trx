@@ -1,8 +1,8 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TestRun id="27d5d1e7-2624-491d-9000-9784f8f463f6" name="@sajad-H310M-S2H 2026-12-10 14:34:11" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-  <Times creation="2026-12-10T14:34:11.4269855+03:30" queuing="2026-12-10T14:34:11.4269855+03:30" start="2026-12-10T14:34:11.2910505+03:30" finish="2026-12-10T14:34:11.4273678+03:30" />
-  <TestSettings name="default" id="95e23ed7-53a6-470c-a9bb-9de6410b957f">
-    <Deployment runDeploymentRoot="_sajad-H310M-S2H_2026-12-10_14_34_11" />
+<TestRun id="502bc59b-9f4c-450a-907d-9947379a0485" name="@sajad-H310M-S2H 2026-12-10 22:38:44" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-10T22:38:44.6839194+03:30" queuing="2026-12-10T22:38:44.6839194+03:30" start="2026-12-10T22:38:44.5541688+03:30" finish="2026-12-10T22:38:44.6843023+03:30" />
+  <TestSettings name="default" id="5a5767af-b096-4f45-abf5-dd372803fa38">
+    <Deployment runDeploymentRoot="_sajad-H310M-S2H_2026-12-10_22_38_44" />
   </TestSettings>
   <TestLists>
     <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
@@ -25,7 +25,7 @@ https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&amp;framewo
 </StdOut>
     </Output>
     <RunInfos>
-      <RunInfo computerName="sajad-H310M-S2H" outcome="Error" timestamp="2026-12-10T14:34:11.3925821+03:30">
+      <RunInfo computerName="sajad-H310M-S2H" outcome="Error" timestamp="2026-12-10T22:38:44.6498816+03:30">
         <Text>Testhost process for source(s) '/media/sajad/Windows3/ominrouter/ks700/tests/CalvertKS700.Tests/bin/Release/net8.0-windows/CalvertKS700.Tests.dll' exited with error: You must install or update .NET to run this application.
 App: /media/sajad/Windows3/ominrouter/ks700/tests/CalvertKS700.Tests/bin/Release/net8.0-windows/testhost.dll
 Architecture: x64

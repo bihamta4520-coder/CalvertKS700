@@ -11,7 +11,6 @@
           "CalvertKS700.3D": "1.0.0",
           "CalvertKS700.Application": "1.0.0",
           "CalvertKS700.Core": "1.0.0",
-          "CalvertKS700.Presentation": "1.0.0",
           "FluentAssertions": "6.12.0",
           "Microsoft.EntityFrameworkCore.InMemory": "8.0.10",
           "Microsoft.NET.Test.Sdk": "17.11.0",
@@ -1349,34 +1348,6 @@
             "fileVersion": "1.0.0.0"
           }
         }
-      },
-      "CalvertKS700.Presentation/1.0.0": {
-        "dependencies": {
-          "CalvertKS700.3D": "1.0.0",
-          "CalvertKS700.Application": "1.0.0",
-          "CalvertKS700.Core": "1.0.0",
-          "CommunityToolkit.Mvvm": "8.3.2",
-          "HelixToolkit.Wpf": "2.27.3",
-          "HelixToolkit.Wpf.SharpDX": "2.27.3",
-          "MaterialDesignColors": "5.2.1",
-          "MaterialDesignThemes": "5.2.1",
-          "Microsoft.Extensions.Configuration": "9.0.0",
-          "Microsoft.Extensions.Configuration.Json": "9.0.0",
-          "Microsoft.Extensions.DependencyInjection": "9.0.0",
-          "Microsoft.Extensions.Hosting": "9.0.0",
-          "Microsoft.Extensions.Logging": "9.0.0",
-          "Serilog": "4.2.0",
-          "Serilog.Extensions.Hosting": "9.0.0",
-          "Serilog.Sinks.Debug": "3.0.0",
-          "Serilog.Sinks.File": "6.0.0",
-          "Ulid": "1.3.5"
-        },
-        "runtime": {
-          "CalvertKS700.Presentation.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
       }
     }
   },
@@ -1992,11 +1963,6 @@
       "sha512": ""
     },
     "CalvertKS700.Core/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "CalvertKS700.Presentation/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

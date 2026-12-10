@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CalvertKS700.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bfb06d7650bae34fb4629cdd3425ac976f86e870")]
 [assembly: System.Reflection.AssemblyProductAttribute("CalvertKS700.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CalvertKS700.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

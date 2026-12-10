@@ -10,3 +10,4 @@
 /media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/refint/CalvertKS700.Core.dll
 /media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.pdb
 /media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/ref/CalvertKS700.Core.dll
+/media/sajad/Windows3/ominrouter/ks700/src/CalvertKS700.Core/obj/Release/net8.0/CalvertKS700.Core.sourcelink.json

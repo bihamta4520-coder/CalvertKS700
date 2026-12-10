@@ -1,0 +1,18 @@
+002c:fixme:winediag:loader_init wine-staging 11.22 is a testing version containing experimental patches.
+002c:fixme:winediag:loader_init Please mention your exact version when filing bug reports on winehq.org.
+006c:fixme:keyboard:klid_from_xkb_layout Unknown variant "winkeys"
+0034:fixme:keyboard:klid_from_xkb_layout Unknown variant "winkeys"
+0024:fixme:winediag:loader_init wine-staging 11.22 is a testing version containing experimental patches.
+0024:fixme:winediag:loader_init Please mention your exact version when filing bug reports on winehq.org.
+011c:fixme:keyboard:klid_from_xkb_layout Unknown variant "winkeys"
+011c:fixme:uxtheme:SetPreferredAppMode 0: stub
+0120:fixme:kernelbase:AppPolicyGetThreadInitializationType FFFFFFFFFFFFFFFA, 000000F9554EFF50
+0058:fixme:mountmgr:disk_ioctl IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS semi-stub.
+0058:fixme:mountmgr:disk_ioctl Unsupported ioctl 74080 (device=7 access=1 func=20 method=0)
+0058:fixme:mountmgr:query_property Faking StorageDeviceProperty data
+0058:fixme:mountmgr:disk_ioctl Unsupported ioctl 2d0c10 (device=2d access=0 func=304 method=0)
+0058:fixme:mountmgr:disk_ioctl IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS semi-stub.
+0058:fixme:mountmgr:query_property Faking StorageDeviceProperty data
+0058:fixme:mountmgr:disk_ioctl Unsupported ioctl 74080 (device=7 access=1 func=20 method=0)
+0058:fixme:mountmgr:disk_ioctl Unsupported ioctl 2d0c10 (device=2d access=0 func=304 method=0)
+011c:fixme:kernelbase:AppPolicyGetProcessTerminationMethod FFFFFFFFFFFFFFFA, 000000F94B4BFEE0

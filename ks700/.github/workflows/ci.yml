@@ -23,8 +23,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4.2.0
         with:
-          dotnet-version: '8.0'
-          dotnet-quality: 'daily'
+          dotnet-version: '8.0.408'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
@@ -95,7 +94,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4.2.0
         with:
-          dotnet-version: '9.0.100'
+          dotnet-version: '8.0.408'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
@@ -108,6 +107,6 @@ jobs:
         with:
           name: build-artifacts-linux
           path: |
-            src/**/bin/Release/**/*.dll
-            src/**/bin/Release/**/*.pdb
+            ks700/src/**/bin/Release/**/*.dll
+            ks700/src/**/bin/Release/**/*.pdb
           retention-days: 7

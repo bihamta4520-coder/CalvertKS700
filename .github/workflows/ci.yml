@@ -98,8 +98,8 @@ jobs:
         with:
           dotnet-version: '8.0.408'
 
-      - name: Restore dependencies
-        run: dotnet restore ${{ env.SOLUTION_FILE }}
+      - name: Restore Core project (Linux compatible)
+        run: dotnet restore ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj
 
       - name: Build Core project (Linux compatible)
         run: dotnet build ks700/src/CalvertKS700.Core/CalvertKS700.Core.csproj --configuration Release --no-restore -v d

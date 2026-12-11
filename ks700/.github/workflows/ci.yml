@@ -20,6 +20,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Remove pre-installed .NET from PATH
+        shell: pwsh
+        run: |
+          # Remove C:\Program Files\dotnet from PATH so our self-installed SDK takes precedence
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne 'C:\Program Files\dotnet' -and $_ -ne 'C:\Program Files\dotnet\' }) -join ';'
+          echo "PATH=$env:PATH" >> $env:GITHUB_ENV
+
       - name: Install .NET 8 SDK via dotnet-install script
         shell: pwsh
         run: |
@@ -31,11 +38,19 @@ jobs:
           Invoke-WebRequest -Uri $installScript -OutFile "$dotnetRoot\dotnet-install.ps1"
           Write-Host "Installing .NET 8 SDK to $dotnetRoot..."
           & "$dotnetRoot\dotnet-install.ps1" -Channel 8.0 -InstallDir $dotnetRoot -NoPath -Architecture x64
+
+          # Determine installed SDK version
+          $sdks = Get-ChildItem -Path "$dotnetRoot\sdk" -Name
+          $sdkVersion = $sdks | Sort-Object -Descending | Select-Object -First 1
+          Write-Host "Installed SDK version: $sdkVersion"
+
           echo "DOTNET_ROOT=$dotnetRoot" >> $env:GITHUB_ENV
+          echo "DOTNET_SDK_VERSION=$sdkVersion" >> $env:GITHUB_ENV
+          echo "DOTNET_MULTILEVEL_LOOKUP=0" >> $env:GITHUB_ENV
+          echo "MSBuildSDKsPath=$dotnetRoot\sdk\$sdkVersion\Sdks" >> $env:GITHUB_ENV
+
           Write-Host "Installed dotnet version:"
           & "$dotnetRoot\dotnet.exe" --version
-          Write-Host "Installed dotnet info:"
-          & "$dotnetRoot\dotnet.exe" --info
 
       - name: Install Windows Desktop workload
         shell: pwsh
@@ -45,6 +60,19 @@ jobs:
           & $dotnetExe workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
           echo "Workload install exit code: $LASTEXITCODE"
           Get-Content workload.log
+
+      - name: Verify dotnet configuration
+        shell: pwsh
+        run: |
+          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
+          Write-Host "DOTNET_ROOT: $env:DOTNET_ROOT"
+          Write-Host "DOTNET_MULTILEVEL_LOOKUP: $env:DOTNET_MULTILEVEL_LOOKUP"
+          Write-Host "MSBuildSDKsPath: $env:MSBuildSDKsPath"
+          Write-Host "PATH contains D:\dotnet: $($env:PATH -contains 'D:\dotnet')"
+          Write-Host "dotnet version:"
+          & $dotnetExe --version
+          Write-Host "dotnet info:"
+          & $dotnetExe --info
 
       - name: Restore dependencies
         shell: pwsh
@@ -57,27 +85,20 @@ jobs:
         shell: pwsh
         run: |
           $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          echo "=== Building solution ==="
-          echo "Solution file: ${{ env.SOLUTION_FILE }}"
-          echo "Current directory: $(Get-Location)"
-          echo "Files in repo root:"
-          Get-ChildItem -Force
-          Write-Host "Using dotnet from: $dotnetExe"
-          & $dotnetExe --info
+          Write-Host "Building using $dotnetExe"
+          Write-Host "MSBuildSDKsPath: $env:MSBuildSDKsPath"
           & $dotnetExe build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
-          echo "=== Build completed with exit code: $LASTEXITCODE ==="
-          if ($LASTEXITCODE -ne 0) {
+          $exitCode = $LASTEXITCODE
+          echo "Build exit code: $exitCode"
+          if ($exitCode -ne 0) {
             echo "=== Build failed, showing last 300 lines of log ==="
             Get-Content build.log | Select-Object -Last 300
-            echo "=== Full build log ==="
-            Get-Content build.log
-
-            # Extract any line containing "error" and output as GitHub annotations
             $errorLines = Select-String -Path build.log -Pattern "error" -CaseSensitive:$false
             foreach ($line in $errorLines) {
               $msg = $line.Line.ToString()
               echo "::error::$msg"
             }
+            exit $exitCode
           }
 
       - name: Upload build log on failure
@@ -101,16 +122,6 @@ jobs:
         with:
           name: test-results
           path: **/TestResults/*.trx
-          retention-days: 7
-
-      - name: Publish build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-artifacts
-          path: |
-            src/**/bin/Release/**/*.dll
-            src/**/bin/Release/**/*.pdb
-            tests/**/bin/Release/**/*.dll
           retention-days: 7
 
   build-linux:

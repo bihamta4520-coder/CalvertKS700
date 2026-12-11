@@ -7,7 +7,6 @@ on:
     branches: [ main, master ]
 
 env:
-  DOTNET_VERSION: '8.0'
   SOLUTION_FILE: CalvertKS700.sln
 
 jobs:
@@ -20,74 +19,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Remove pre-installed .NET from PATH
-        shell: pwsh
-        run: |
-          # Remove C:\Program Files\dotnet from PATH so our self-installed SDK takes precedence
-          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne 'C:\Program Files\dotnet' -and $_ -ne 'C:\Program Files\dotnet\' }) -join ';'
-          echo "PATH=$env:PATH" >> $env:GITHUB_ENV
-
-      - name: Install .NET 8 SDK via dotnet-install script
-        shell: pwsh
-        run: |
-          $dotnetRoot = "D:\dotnet"
-          Remove-Item -Recurse -Force $dotnetRoot -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path $dotnetRoot -Force | Out-Null
-          $installScript = "https://dot.net/v1/dotnet-install.ps1"
-          Write-Host "Downloading dotnet-install script..."
-          Invoke-WebRequest -Uri $installScript -OutFile "$dotnetRoot\dotnet-install.ps1"
-          Write-Host "Installing .NET 8 SDK to $dotnetRoot..."
-          & "$dotnetRoot\dotnet-install.ps1" -Channel 8.0 -InstallDir $dotnetRoot -NoPath -Architecture x64
-
-          # Determine installed SDK version
-          $sdks = Get-ChildItem -Path "$dotnetRoot\sdk" -Name
-          $sdkVersion = $sdks | Sort-Object -Descending | Select-Object -First 1
-          Write-Host "Installed SDK version: $sdkVersion"
-
-          echo "DOTNET_ROOT=$dotnetRoot" >> $env:GITHUB_ENV
-          echo "DOTNET_SDK_VERSION=$sdkVersion" >> $env:GITHUB_ENV
-          echo "DOTNET_MULTILEVEL_LOOKUP=0" >> $env:GITHUB_ENV
-          echo "MSBuildSDKsPath=$dotnetRoot\sdk\$sdkVersion\Sdks" >> $env:GITHUB_ENV
-
-          Write-Host "Installed dotnet version:"
-          & "$dotnetRoot\dotnet.exe" --version
-
-      - name: Install Windows Desktop workload
-        shell: pwsh
-        run: |
-          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          Write-Host "Installing Windows Desktop workload using $dotnetExe"
-          & $dotnetExe workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
-          echo "Workload install exit code: $LASTEXITCODE"
-          Get-Content workload.log
+      - name: Setup .NET 9 SDK with Windows Desktop workload
+        uses: actions/setup-dotnet@v4.3.0
+        with:
+          dotnet-version: '9.0'
+          workloads: 'microsoft-net-sdk-windowsdesktop'
 
       - name: Verify dotnet configuration
         shell: pwsh
         run: |
-          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          Write-Host "DOTNET_ROOT: $env:DOTNET_ROOT"
-          Write-Host "DOTNET_MULTILEVEL_LOOKUP: $env:DOTNET_MULTILEVEL_LOOKUP"
-          Write-Host "MSBuildSDKsPath: $env:MSBuildSDKsPath"
-          Write-Host "PATH contains D:\dotnet: $($env:PATH -contains 'D:\dotnet')"
           Write-Host "dotnet version:"
-          & $dotnetExe --version
+          dotnet --version
           Write-Host "dotnet info:"
-          & $dotnetExe --info
+          dotnet --info
 
       - name: Restore dependencies
         shell: pwsh
         run: |
-          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          Write-Host "Restoring using $dotnetExe"
-          & $dotnetExe restore ${{ env.SOLUTION_FILE }}
+          Write-Host "Restoring..."
+          dotnet restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
-          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          Write-Host "Building using $dotnetExe"
-          Write-Host "MSBuildSDKsPath: $env:MSBuildSDKsPath"
-          & $dotnetExe build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          Write-Host "Building..."
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {
@@ -112,9 +68,8 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
-          Write-Host "Running tests using $dotnetExe"
-          & $dotnetExe test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          Write-Host "Running tests..."
+          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

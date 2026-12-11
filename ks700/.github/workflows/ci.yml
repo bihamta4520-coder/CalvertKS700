@@ -93,21 +93,21 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4.2.0
+        uses: actions/setup-dotnet@v4.3.0
         with:
           dotnet-version: '8.0.408'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
 
-      - name: Build solution
-        run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d
+      - name: Build Core project (Linux compatible)
+        run: dotnet build src/CalvertKS700.Core/CalvertKS700.Core.csproj --configuration Release --no-restore -v d
 
       - name: Publish build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: build-artifacts-linux
           path: |
-            ks700/src/**/bin/Release/**/*.dll
-            ks700/src/**/bin/Release/**/*.pdb
+            ks700/src/CalvertKS700.Core/bin/Release/**/*.dll
+            ks700/src/CalvertKS700.Core/bin/Release/**/*.pdb
           retention-days: 7

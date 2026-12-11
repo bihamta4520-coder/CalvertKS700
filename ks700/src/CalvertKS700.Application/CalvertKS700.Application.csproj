@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -7,6 +7,8 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CalvertKS700.Application</AssemblyName>
     <RootNamespace>CalvertKS700.Application</RootNamespace>
+    <UseWpf>true</UseWpf>
+    <UseWindowsForms>false</UseWindowsForms>
   </PropertyGroup>
 
   <ItemGroup>

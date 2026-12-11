@@ -24,7 +24,6 @@ jobs:
         uses: actions/setup-dotnet@v4.3.0
         with:
           dotnet-version: '8.0.408'
-          workloads: 'microsoft-net-sdk-windowsdesktop'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}

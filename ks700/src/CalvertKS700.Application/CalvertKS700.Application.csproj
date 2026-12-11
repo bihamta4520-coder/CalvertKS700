@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
 
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -7,7 +7,6 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CalvertKS700.Application</AssemblyName>
     <RootNamespace>CalvertKS700.Application</RootNamespace>
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <ItemGroup>

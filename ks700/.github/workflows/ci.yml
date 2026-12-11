@@ -32,31 +32,39 @@ jobs:
           Write-Host "Installing .NET 8 SDK to $dotnetRoot..."
           & "$dotnetRoot\dotnet-install.ps1" -Channel 8.0 -InstallDir $dotnetRoot -NoPath -Architecture x64
           echo "DOTNET_ROOT=$dotnetRoot" >> $env:GITHUB_ENV
-          echo "$dotnetRoot" >> $env:GITHUB_PATH
+          Write-Host "Installed dotnet version:"
+          & "$dotnetRoot\dotnet.exe" --version
+          Write-Host "Installed dotnet info:"
           & "$dotnetRoot\dotnet.exe" --info
 
       - name: Install Windows Desktop workload
         shell: pwsh
         run: |
-          & "$env:DOTNET_ROOT\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
+          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
+          Write-Host "Installing Windows Desktop workload using $dotnetExe"
+          & $dotnetExe workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
           echo "Workload install exit code: $LASTEXITCODE"
           Get-Content workload.log
 
       - name: Restore dependencies
         shell: pwsh
         run: |
-          & "$env:DOTNET_ROOT\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
+          Write-Host "Restoring using $dotnetExe"
+          & $dotnetExe restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
+          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
           echo "=== Building solution ==="
           echo "Solution file: ${{ env.SOLUTION_FILE }}"
           echo "Current directory: $(Get-Location)"
           echo "Files in repo root:"
           Get-ChildItem -Force
-          & "$env:DOTNET_ROOT\dotnet.exe" --info
-          & "$env:DOTNET_ROOT\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          Write-Host "Using dotnet from: $dotnetExe"
+          & $dotnetExe --info
+          & $dotnetExe build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           echo "=== Build completed with exit code: $LASTEXITCODE ==="
           if ($LASTEXITCODE -ne 0) {
             echo "=== Build failed, showing last 300 lines of log ==="
@@ -83,7 +91,9 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          & "$env:DOTNET_ROOT\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          $dotnetExe = "$env:DOTNET_ROOT\dotnet.exe"
+          Write-Host "Running tests using $dotnetExe"
+          & $dotnetExe test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

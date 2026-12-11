@@ -25,18 +25,6 @@ jobs:
         with:
           dotnet-version: '9.0'
 
-      - name: Install Windows Desktop workload (Windows only)
-        if: runner.os == 'Windows'
-        run: |
-          echo "=== .NET SDK info ==="
-          dotnet --info
-          echo "=== Workloads before install ==="
-          dotnet workload list
-          echo "=== Installing Windows Desktop workload ==="
-          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d
-          echo "=== Workloads after ==="
-          dotnet workload list
-
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
 
@@ -106,18 +94,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0'
-
-      - name: Install Windows Desktop workload (Windows only)
-        if: runner.os == 'Windows'
-        run: |
-          echo "=== .NET SDK info ==="
-          dotnet --info
-          echo "=== Workloads before install ==="
-          dotnet workload list
-          echo "=== Installing Windows Desktop workload ==="
-          dotnet workload install microsoft-net-sdk-windowsdesktop --verbosity d
-          echo "=== Workloads after ==="
-          dotnet workload list
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}

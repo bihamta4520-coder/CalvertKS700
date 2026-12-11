@@ -23,7 +23,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.408'
+          dotnet-version: '8.0'
           dotnet-quality: 'daily'
 
       - name: Restore dependencies
@@ -94,7 +94,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.408'
+          dotnet-version: '8.0'
           dotnet-quality: 'daily'
 
       - name: Restore dependencies

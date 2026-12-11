@@ -23,7 +23,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4.2.0
         with:
-          dotnet-version: '9.0.100'
+          dotnet-version: '8.0'
+          dotnet-quality: 'daily'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
@@ -38,6 +39,7 @@ jobs:
           Get-ChildItem -Force
           echo "Files in ks700:"
           Get-ChildItem ks700 -Force
+          dotnet --info
           dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           echo "=== Build completed with exit code: $LASTEXITCODE ==="
           if ($LASTEXITCODE -ne 0) {
@@ -95,7 +97,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4.2.0
         with:
-          dotnet-version: '9.0.100'
+          dotnet-version: '8.0'
+          dotnet-quality: 'daily'
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}

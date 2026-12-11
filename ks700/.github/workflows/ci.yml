@@ -23,9 +23,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '8.0.408'
           dotnet-quality: 'daily'
-          global-json-file: ../global.json
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
@@ -95,9 +94,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '8.0.408'
           dotnet-quality: 'daily'
-          global-json-file: ../global.json
 
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}

@@ -20,6 +20,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install .NET 8 SDK via dotnet-install script
+        shell: pwsh
+        run: |
+          $dotnetRoot = "D:\dotnet"
+          $installScript = "https://dot.net/v1/dotnet-install.ps1"
+          Write-Host "Installing .NET 8 SDK to $dotnetRoot..."
+          & powershell -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; iex (New-Object Net.WebClient).DownloadString('$installScript')" -Channel 8.0 -InstallDir $dotnetRoot -NoPath -Architecture x64
+          echo "DOTNET_ROOT=$dotnetRoot" >> $env:GITHUB_ENV
+          echo "$dotnetRoot" >> $env:GITHUB_PATH
+          & "$dotnetRoot\dotnet.exe" --info
+
+      - name: Install Windows Desktop workload
+        shell: pwsh
+        run: |
+          dotnet workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
+          echo "Workload install exit code: $LASTEXITCODE"
+          Get-Content workload.log
+
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_FILE }}
 

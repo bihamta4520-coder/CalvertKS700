@@ -8,6 +8,7 @@ on:
 
 env:
   SOLUTION_FILE: CalvertKS700.sln
+  DOTNET_INSTALL_DIR: C:\dotnet8
 
 jobs:
   build-and-test:
@@ -16,84 +17,41 @@ jobs:
     timeout-minutes: 40
     env:
       DOTNET_MULTILEVEL_LOOKUP: 0
-      DOTNET_ROOT: C:\Program Files\dotnet
-      MSBuildSDKsPath: C:\Program Files\dotnet\sdk\8.0.408\Sdks
+      DOTNET_ROOT: C:\dotnet8
+      MSBuildSDKsPath: C:\dotnet8\sdk\8.0.408\Sdks
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: List pre-installed SDKs
+      - name: Remove pre-installed .NET from PATH and set custom root
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks 2>&1 | Tee-Object -FilePath sdks.log
-          Get-Content sdks.log
+          # Remove C:\Program Files\dotnet from PATH to prevent accidental resolution
+          $newPath = (Get-EnvironmentVariable -Name PATH -Scope Machine) -split ';' | Where-Object { $_ -ne 'C:\Program Files\dotnet' -and $_ -ne 'C:\Program Files\dotnet\' } | Join-String -Separator ';'
+          Set-EnvironmentVariable -Name PATH -Value $newPath -Scope Machine
+          $newPathUser = (Get-EnvironmentVariable -Name PATH -Scope User) -split ';' | Where-Object { $_ -ne 'C:\Program Files\dotnet' -and $_ -ne 'C:\Program Files\dotnet\' } | Join-String -Separator ';'
+          Set-EnvironmentVariable -Name PATH -Value $newPathUser -Scope User
+          $env:PATH = $newPath
+          Write-Host "Cleaned PATH: $env:PATH"
 
-      - name: Replace SDK registry key with only 8.0.408
+      - name: Install .NET 8.0.408 SDK to custom location
         shell: pwsh
         run: |
-          # Wipe the entire installed SDKs registry key
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (Test-Path $regPath) {
-              Write-Host "Removing registry key: $regPath"
-              Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          }
-
-      - name: Install .NET 8.0.408 SDK to default location
-        shell: pwsh
-        run: |
-          & "https://dot.net/v1/dotnet-install.ps1" -Channel 8.0 -Version 8.0.408 -InstallDir "C:\Program Files\dotnet" 2>&1 | Tee-Object -FilePath install.log
+          New-Item -ItemType Directory -Path "C:\dotnet8" -Force | Out-Null
+          & "https://dot.net/v1/dotnet-install.ps1" -Channel 8.0 -Version 8.0.408 -InstallDir "C:\dotnet8" 2>&1 | Tee-Object -FilePath install.log
           $exitCode = $LASTEXITCODE
           Get-Content install.log
           if ($exitCode -ne 0) { exit $exitCode }
 
-      - name: Replace SDK registry key again (post-install)
-        shell: pwsh
-        run: |
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (Test-Path $regPath) {
-              Write-Host "Removing registry key: $regPath"
-              Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          }
-
       - name: Install Windows Desktop workload
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
+          & "C:\dotnet8\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           Get-Content workload.log
           if ($exitCode -ne 0) { exit $exitCode }
-          & "C:\Program Files\dotnet\dotnet.exe" workload list
-
-      - name: Replace SDK registry key again (post-workload)
-        shell: pwsh
-        run: |
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (Test-Path $regPath) {
-              Write-Host "Removing registry key: $regPath"
-              Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          }
+          & "C:\dotnet8\dotnet.exe" workload list
 
       - name: Create global.json pinning .NET 8.0.408
         shell: pwsh
@@ -102,35 +60,21 @@ jobs:
           $globalJson | ConvertTo-Json -Depth 10 | Set-Content -Path global.json -Encoding UTF8
           Get-Content global.json
 
-      - name: Verify only 8.0.408 SDK
+      - name: Verify SDK version
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" --version
-          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks
+          & "C:\dotnet8\dotnet.exe" --version
+          & "C:\dotnet8\dotnet.exe" --list-sdks
 
       - name: Restore dependencies
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          & "C:\dotnet8\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution with forced SDK 8.0.408
         shell: pwsh
         run: |
-          # Final registry wipe right before build
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (Test-Path $regPath) {
-              Write-Host "Removing registry key: $regPath"
-              Remove-Item $regPath -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          }
-
-          & "C:\Program Files\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:SDKVersion=8.0.408 /p:MSBuildSDKsPath="C:\Program Files\dotnet\sdk\8.0.408\Sdks" /p:DisableWpfOutOfBoxBuild=true 2>&1 | Tee-Object -FilePath build.log
+          & "C:\dotnet8\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:SDKVersion=8.0.408 /p:MSBuildSDKsPath="C:\dotnet8\sdk\8.0.408\Sdks" 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           if ($exitCode -ne 0) {
             Get-Content build.log | Select-Object -Last 300
@@ -148,7 +92,7 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          & "C:\dotnet8\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

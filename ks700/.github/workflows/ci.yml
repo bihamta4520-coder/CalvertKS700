@@ -51,7 +51,7 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Installing Windows Desktop workload on $env:DOTNET_ROOT..."
-          & "$env:DOTNET_ROOT\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
+          & "$env:DOTNET_ROOT\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           echo "Workload install exit code: $exitCode"
           Get-Content workload.log

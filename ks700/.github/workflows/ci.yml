@@ -19,10 +19,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK with Windows Desktop workload
+      - name: Setup .NET 9 SDK with Windows Desktop workload
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.408'
+          dotnet-version: '9.0'
           workloads: 'microsoft-net-sdk-windowsdesktop'
 
       - name: Verify SDK and workloads

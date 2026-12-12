@@ -26,8 +26,18 @@ jobs:
       - name: Install .NET 8 SDK (8.0.408) to controlled location
         shell: pwsh
         run: |
-          # Aggressively remove pre-installed .NET from PATH so MSBuild
-          # cannot resolve to C:\Program Files\dotnet SDKs
+          # Aggressively remove pre-installed .NET SDKs so MSBuild
+          # cannot resolve to C:\Program Files\dotnet SDKs via registry
+          $sdkDir = "C:\Program Files\dotnet\sdk"
+          if (Test-Path $sdkDir) {
+            Write-Host "Removing pre-installed .NET SDKs from $sdkDir..."
+            Get-ChildItem $sdkDir | ForEach-Object {
+              Write-Host "Removing $($_.FullName)..."
+              Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+          # Remove pre-installed .NET from PATH
           $preinstalled = "C:\Program Files\dotnet"
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne $preinstalled }) -join ';'
           echo "PATH after cleanup: $env:PATH"

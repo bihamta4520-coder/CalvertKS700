@@ -15,37 +15,68 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
 
+    env:
+      SOLUTION_FILE: CalvertKS700.sln
+      DOTNET_INSTALL_DIR: "D:\\dotnet"
+      DOTNET_ROOT: "D:\\dotnet"
+      DOTNET_MULTILEVEL_LOOKUP: "0"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 9 SDK with Windows Desktop workload
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0'
-          workloads: 'microsoft-net-sdk-windowsdesktop'
-
-      - name: Verify SDK and workloads
+      - name: Install .NET 8 SDK (8.0.408) to controlled location
         shell: pwsh
         run: |
-          Write-Host "dotnet version:"
-          dotnet --version
-          Write-Host "Installed SDKs:"
-          dotnet --list-sdks
+          Write-Host "Installing .NET 8 SDK 8.0.408 to $env:DOTNET_INSTALL_DIR..."
+          $installScript = "https://dot.net/v1/dotnet-install.ps1"
+          $scriptPath = Join-Path $env:TEMP "dotnet-install.ps1"
+          Invoke-WebRequest -Uri $installScript -OutFile $scriptPath
+          & $scriptPath -Channel 8.0 -Version 8.0.408 -InstallDir $env:DOTNET_INSTALL_DIR -NoPath -Verbose 2>&1 | Tee-Object -FilePath install.log
+          $exitCode = $LASTEXITCODE
+          echo "Install exit code: $exitCode"
+          Get-Content install.log
+          if ($exitCode -ne 0) { exit $exitCode }
+
+          # Verify installation
+          Write-Host "Verifying installation..."
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" --version
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" --list-sdks
+
+          # Persist environment for subsequent steps
+          echo "DOTNET_ROOT=$env:DOTNET_INSTALL_DIR" >> $env:GITHUB_ENV
+          echo "$env:DOTNET_INSTALL_DIR" >> $env:GITHUB_PATH
+
+      - name: Install Windows Desktop workload
+        shell: pwsh
+        run: |
+          Write-Host "Installing Windows Desktop workload on $env:DOTNET_ROOT..."
+          & "$env:DOTNET_ROOT\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop --skip-manifest-update 2>&1 | Tee-Object -FilePath workload.log
+          $exitCode = $LASTEXITCODE
+          echo "Workload install exit code: $exitCode"
+          Get-Content workload.log
+          if ($exitCode -ne 0) { exit $exitCode }
+
           Write-Host "Installed workloads:"
-          dotnet workload list
+          & "$env:DOTNET_ROOT\dotnet.exe" workload list
 
       - name: Restore dependencies
         shell: pwsh
+        env:
+          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
+          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Restoring..."
-          dotnet restore ${{ env.SOLUTION_FILE }}
+          & "$env:DOTNET_ROOT\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
+        env:
+          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
+          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Building..."
-          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          & "$env:DOTNET_ROOT\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {
@@ -69,9 +100,12 @@ jobs:
 
       - name: Run tests
         shell: pwsh
+        env:
+          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
+          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Running tests..."
-          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          & "$env:DOTNET_ROOT\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

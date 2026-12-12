@@ -22,37 +22,144 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8.0.408 SDK with daily quality
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.408'
-          dotnet-quality: 'daily'
-          cache: false
+      - name: List pre-installed SDKs
+        shell: pwsh
+        run: |
+          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks 2>&1 | Tee-Object -FilePath sdks.log
+          Get-Content sdks.log
+
+      - name: Remove ALL SDKs from default location
+        shell: pwsh
+        run: |
+          $sdkDir = "C:\Program Files\dotnet\sdk"
+          if (Test-Path $sdkDir) {
+            Get-ChildItem $sdkDir | ForEach-Object {
+              Write-Host "Removing SDK directory: $($_.Name)"
+              Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Remove ALL phantom SDK registry entries
+        shell: pwsh
+        run: |
+          $regPaths = @(
+            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
+          )
+          foreach ($regPath in $regPaths) {
+            if (-not (Test-Path $regPath)) { continue }
+            Get-ChildItem $regPath | ForEach-Object {
+              $version = $_.PSChildName
+              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
+              if (-not (Test-Path $sdkDir)) {
+                Write-Host "REMOVING phantom registry entry: $version"
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
+      - name: Install .NET 8.0.408 SDK via dotnet-install.ps1
+        shell: pwsh
+        run: |
+          & "https://dot.net/v1/dotnet-install.ps1" -Channel 8.0 -Version 8.0.408 -InstallDir "C:\Program Files\dotnet" 2>&1 | Tee-Object -FilePath install.log
+          $exitCode = $LASTEXITCODE
+          Get-Content install.log
+          if ($exitCode -ne 0) { exit $exitCode }
+
+      - name: Remove phantom registry entries AGAIN (post-install)
+        shell: pwsh
+        run: |
+          $regPaths = @(
+            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
+          )
+          foreach ($regPath in $regPaths) {
+            if (-not (Test-Path $regPath)) { continue }
+            Get-ChildItem $regPath | ForEach-Object {
+              $version = $_.PSChildName
+              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
+              if (-not (Test-Path $sdkDir)) {
+                Write-Host "REMOVING phantom (post-install): $version"
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
 
       - name: Install Windows Desktop workload
         shell: pwsh
         run: |
-          dotnet workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
+          & "C:\Program Files\dotnet\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           Get-Content workload.log
           if ($exitCode -ne 0) { exit $exitCode }
-          dotnet workload list
+          & "C:\Program Files\dotnet\dotnet.exe" workload list
 
-      - name: Verify SDK
+      - name: Remove phantom registry entries AGAIN (post-workload)
         shell: pwsh
         run: |
-          dotnet --version
-          dotnet --list-sdks
+          $regPaths = @(
+            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
+          )
+          foreach ($regPath in $regPaths) {
+            if (-not (Test-Path $regPath)) { continue }
+            Get-ChildItem $regPath | ForEach-Object {
+              $version = $_.PSChildName
+              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
+              if (-not (Test-Path $sdkDir)) {
+                Write-Host "REMOVING phantom (post-workload): $version"
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
+      - name: Create global.json pinning .NET 8.0.408
+        shell: pwsh
+        run: |
+          $globalJson = @{ sdk = @{ version = "8.0.408"; rollForward = "latestFeature" } }
+          $globalJson | ConvertTo-Json -Depth 10 | Set-Content -Path global.json -Encoding UTF8
+          Get-Content global.json
+
+      - name: Verify only 8.0.408 SDK remains
+        shell: pwsh
+        run: |
+          & "C:\Program Files\dotnet\dotnet.exe" --version
+          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks
 
       - name: Restore dependencies
         shell: pwsh
         run: |
-          dotnet restore ${{ env.SOLUTION_FILE }}
+          & "C:\Program Files\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
 
-      - name: Build solution
+      - name: Build solution with forced SDK 8.0.408
         shell: pwsh
         run: |
-          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          # Final registry cleanup right before build
+          $regPaths = @(
+            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
+            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
+          )
+          foreach ($regPath in $regPaths) {
+            if (-not (Test-Path $regPath)) { continue }
+            Get-ChildItem $regPath | ForEach-Object {
+              $version = $_.PSChildName
+              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
+              if (-not (Test-Path $sdkDir)) {
+                Write-Host "REMOVING phantom (pre-build): $version"
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
+          & "C:\Program Files\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:SDKVersion=8.0.408 /p:MSBuildSDKsPath="C:\Program Files\dotnet\sdk\8.0.408\Sdks" 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           if ($exitCode -ne 0) {
             Get-Content build.log | Select-Object -Last 300
@@ -70,7 +177,7 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          & "C:\Program Files\dotnet\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

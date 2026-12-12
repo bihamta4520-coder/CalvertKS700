@@ -18,6 +18,7 @@ jobs:
     env:
       SOLUTION_FILE: CalvertKS700.sln
       DOTNET_INSTALL_DIR: D:\dotnet
+      MSBuildSDKsPath: D:\dotnet\sdk\8.0.408\Sdks
 
     steps:
       - name: Checkout repository
@@ -62,6 +63,8 @@ jobs:
 
       - name: Build solution
         shell: pwsh
+        env:
+          MSBuildSDKsPath: ${{ env.MSBuildSDKsPath }}
         run: |
           Write-Host "Building..."
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
@@ -88,6 +91,8 @@ jobs:
 
       - name: Run tests
         shell: pwsh
+        env:
+          MSBuildSDKsPath: ${{ env.MSBuildSDKsPath }}
         run: |
           Write-Host "Running tests..."
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"

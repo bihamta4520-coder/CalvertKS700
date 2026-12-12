@@ -15,7 +15,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     env:
-      DOTNET_ROOT: C:\Program Files\dotnet
       DOTNET_MULTILEVEL_LOOKUP: 0
       DOTNET_ROLL_FORWARD: Disable
 
@@ -23,130 +22,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: List all SDK registry entries BEFORE cleanup
-        shell: pwsh
-        run: |
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (-not (Test-Path $regPath)) { continue }
-            Write-Host "=== $regPath ==="
-            Get-ChildItem $regPath | ForEach-Object { Write-Host "  $($_.PSChildName)" }
-          }
-
-      - name: Remove ALL phantom SDK registry entries
-        shell: pwsh
-        run: |
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (-not (Test-Path $regPath)) { continue }
-            Get-ChildItem $regPath | ForEach-Object {
-              $version = $_.PSChildName
-              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
-              if (-not (Test-Path $sdkDir)) {
-                Write-Host "REMOVING phantom: $version"
-                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
-              }
-            }
-          }
-
-      - name: Remove ALL SDKs from default location
-        shell: pwsh
-        run: |
-          $sdkDir = "C:\Program Files\dotnet\sdk"
-          if (Test-Path $sdkDir) {
-            Get-ChildItem $sdkDir | ForEach-Object {
-              Write-Host "Removing: $($_.Name)"
-              Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          }
-
-      - name: Install .NET 8.0.408 SDK via dotnet-install.ps1
-        shell: pwsh
-        run: |
-          & "https://dot.net/v1/dotnet-install.ps1" -Channel 8.0 -Version 8.0.408 -InstallDir "C:\Program Files\dotnet" 2>&1 | Tee-Object -FilePath install.log
-          $exitCode = $LASTEXITCODE
-          Get-Content install.log
-          if ($exitCode -ne 0) { exit $exitCode }
-
-      - name: Set DOTNET_ROOT as machine-level env var
-        shell: pwsh
-        run: |
-          [System.Environment]::SetEnvironmentVariable("DOTNET_ROOT", "C:\Program Files\dotnet", [System.EnvironmentVariableTarget]::Machine)
-          [System.Environment]::SetEnvironmentVariable("DOTNET_MULTILEVEL_LOOKUP", "0", [System.EnvironmentVariableTarget]::Machine)
-          [System.Environment]::SetEnvironmentVariable("DOTNET_ROLL_FORWARD", "Disable", [System.EnvironmentVariableTarget]::Machine)
-          Write-Host "Machine-level env vars set"
-
-      - name: Remove phantom registry entries AFTER install
-        shell: pwsh
-        run: |
-          $regPaths = @(
-            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
-            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
-          )
-          foreach ($regPath in $regPaths) {
-            if (-not (Test-Path $regPath)) { continue }
-            Get-ChildItem $regPath | ForEach-Object {
-              $version = $_.PSChildName
-              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
-              if (-not (Test-Path $sdkDir)) {
-                Write-Host "REMOVING phantom (post-install): $version"
-                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
-              }
-            }
-          }
+      - name: Setup .NET 8 SDK with Windows Desktop workload
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          workloads: 'microsoft-net-sdk-windowsdesktop'
 
       - name: Verify SDK
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" --version
-          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks
-
-      - name: Install Windows Desktop workload
-        shell: pwsh
-        run: |
-          & "C:\Program Files\dotnet\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
-          $exitCode = $LASTEXITCODE
-          Get-Content workload.log
-          if ($exitCode -ne 0) { exit $exitCode }
-          & "C:\Program Files\dotnet\dotnet.exe" workload list
-
-      - name: Compute and set MSBuildSDKsPath as machine-level env var
-        shell: pwsh
-        run: |
-          $sdksDir = "C:\Program Files\dotnet\sdk\8.0.408\Sdks"
-          Write-Host "MSBuildSDKsPath: $sdksDir"
-          Write-Host "Exists: $(Test-Path $sdksDir)"
-          [System.Environment]::SetEnvironmentVariable("MSBuildSDKsPath", $sdksDir, [System.EnvironmentVariableTarget]::Machine)
-          echo "MSBuildSDKsPath=$sdksDir" >> $env:GITHUB_ENV
-
-      - name: Create global.json
-        shell: pwsh
-        run: |
-          $globalJson = @{ sdk = @{ version = "8.0.408"; rollForward = "latestFeature" } }
-          $globalJson | ConvertTo-Json -Depth 10 | Set-Content -Path global.json -Encoding UTF8
-          Get-Content global.json
+          dotnet --version
+          dotnet --list-sdks
+          dotnet workload list
 
       - name: Restore dependencies
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          dotnet restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:MSBuildSDKsPath=$env:MSBuildSDKsPath 2>&1 | Tee-Object -FilePath build.log
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           if ($exitCode -ne 0) {
             Get-Content build.log | Select-Object -Last 300
@@ -164,7 +61,7 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          & "C:\Program Files\dotnet\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

@@ -18,7 +18,6 @@ jobs:
       DOTNET_ROOT: D:\dotnet
       DOTNET_MULTILEVEL_LOOKUP: 0
       DOTNET_ROLL_FORWARD: Disable
-      MSBuildSDKsPath: D:\dotnet\sdk\8.0.408\Sdks
 
     steps:
       - name: Checkout repository
@@ -43,14 +42,18 @@ jobs:
             Write-Host "SDK directory does not exist: $sdkDir"
           }
 
-      - name: Remove all phantom SDK registry entries
+      - name: Remove ALL phantom SDK registry entries
         shell: pwsh
         run: |
           $regPaths = @(
             "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
             "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk",
             "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
-            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk"
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sdk",
+            "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sharedframework",
+            "HKCU:\SOFTWARE\dotnet\Setup\InstalledVersions\sharedframework",
+            "HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sharedframework",
+            "HKCU:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\sharedframework"
           )
           foreach ($regPath in $regPaths) {
             if (-not (Test-Path $regPath)) { continue }
@@ -59,7 +62,7 @@ jobs:
               $version = $_.PSChildName
               $sdkDir = "C:\Program Files\dotnet\sdk\$version"
               if (-not (Test-Path $sdkDir)) {
-                Write-Host "REMOVING phantom registry entry: $version"
+                Write-Host "REMOVING phantom registry entry: $regPath\$version"
                 Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
               } else {
                 Write-Host "KEEPING valid SDK: $version"
@@ -90,36 +93,32 @@ jobs:
           Write-Host "Installed workloads:"
           & "D:\dotnet\dotnet.exe" workload list
 
-      - name: Verify SDK
+      - name: Verify SDK and find MSBuild
         shell: pwsh
         run: |
           Write-Host "DOTNET_ROOT: $env:DOTNET_ROOT"
           & "D:\dotnet\dotnet.exe" --version
           & "D:\dotnet\dotnet.exe" --list-sdks
 
-      - name: Create global.json pinning .NET 8.0.408
-        shell: pwsh
-        run: |
-          $globalJson = @{
-            sdk = @{
-              version = "8.0.408"
-              rollForward = "latestFeature"
-            }
+          $msbuildExe = "D:\dotnet\sdk\8.0.408\MSBuild\Current\Bin\MSBuild.exe"
+          Write-Host "MSBuild path: $msbuildExe"
+          Write-Host "MSBuild exists: $(Test-Path $msbuildExe)"
+
+          $sdksDir = "D:\dotnet\sdk\8.0.408\Sdks"
+          Write-Host "Sdks dir: $sdksDir"
+          Write-Host "Sdks dir exists: $(Test-Path $sdksDir)"
+          if (Test-Path $sdksDir) {
+            Get-ChildItem $sdksDir | ForEach-Object { Write-Host "  Sdk: $($_.Name)" }
           }
-          $globalJson | ConvertTo-Json -Depth 10 | Set-Content -Path global.json -Encoding UTF8
-          Get-Content global.json
 
-      - name: Restore dependencies
+          echo "MSBuildPath=$msbuildExe" >> $env:GITHUB_ENV
+          echo "MSBuildSDKsPath=$sdksDir" >> $env:GITHUB_ENV
+
+      - name: Build solution with MSBuild directly
         shell: pwsh
         run: |
-          Write-Host "Restoring..."
-          & "D:\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
-
-      - name: Build solution
-        shell: pwsh
-        run: |
-          Write-Host "Building..."
-          & "D:\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:MSBuildSDKsPath=$env:MSBuildSDKsPath 2>&1 | Tee-Object -FilePath build.log
+          Write-Host "Building with MSBuild directly..."
+          & $env:MSBuildPath ${{ env.SOLUTION_FILE }} /p:Configuration=Release /p:MSBuildSDKsPath=$env:MSBuildSDKsPath /p:UseWpf=true /v:d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {

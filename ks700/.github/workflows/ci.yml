@@ -22,26 +22,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: List pre-installed .NET SDKs
-        shell: pwsh
-        run: |
-          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks 2>&1 | Tee-Object -FilePath sdks.log
-          Get-Content sdks.log
+      - name: Setup .NET 8.0.408 SDK (properly registers in registry)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.408'
+          dotnet-quality: 'daily'
+          cache: false
 
-      - name: Remove ALL SDKs from default location
-        shell: pwsh
-        run: |
-          $sdkDir = "C:\Program Files\dotnet\sdk"
-          if (Test-Path $sdkDir) {
-            Get-ChildItem $sdkDir | ForEach-Object {
-              Write-Host "Removing SDK: $($_.Name)"
-              Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          } else {
-            Write-Host "SDK directory does not exist: $sdkDir"
-          }
-
-      - name: Remove ALL phantom SDK registry entries
+      - name: Remove ALL phantom SDK registry entries AFTER setup-dotnet
         shell: pwsh
         run: |
           $regPaths = @(
@@ -60,45 +48,38 @@ jobs:
                 Write-Host "REMOVING phantom registry entry: $version"
                 Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
               } else {
-                Write-Host "KEEPING valid SDK: $version"
+                Write-Host "KEEPING valid SDK: $version at $sdkDir"
               }
             }
           }
 
-      - name: Install .NET 8.0.408 SDK to DEFAULT location
+      - name: Verify SDK and find Sdks directory
         shell: pwsh
         run: |
-          Write-Host "Installing .NET 8.0.408 SDK to C:\Program Files\dotnet..."
-          & "https://dot.net/v1/dotnet-install.ps1" -Channel 8.0 -Version 8.0.408 -InstallDir "C:\Program Files\dotnet" 2>&1 | Tee-Object -FilePath install.log
-          $exitCode = $LASTEXITCODE
-          echo "Install exit code: $exitCode"
-          Get-Content install.log
-          if ($exitCode -ne 0) { exit $exitCode }
+          dotnet --version
+          dotnet --list-sdks
 
-      - name: Install Windows Desktop workload to default SDK
+          # Find the 8.0.408 SDK directory
+          $sdksDir = "C:\Program Files\dotnet\sdk\8.0.408\Sdks"
+          Write-Host "Sdks dir: $sdksDir"
+          Write-Host "Sdks dir exists: $(Test-Path $sdksDir)"
+          if (Test-Path $sdksDir) {
+            Get-ChildItem $sdksDir | ForEach-Object { Write-Host "  Sdk: $($_.Name)" }
+          }
+          echo "MSBuildSDKsPath=$sdksDir" >> $env:GITHUB_ENV
+
+      - name: Install Windows Desktop workload
         shell: pwsh
         run: |
           Write-Host "Installing Windows Desktop workload..."
-          & "C:\Program Files\dotnet\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
+          dotnet workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           echo "Workload install exit code: $exitCode"
           Get-Content workload.log
           if ($exitCode -ne 0) { exit $exitCode }
 
           Write-Host "Installed workloads:"
-          & "C:\Program Files\dotnet\dotnet.exe" workload list
-
-      - name: Verify only 8.0.408 SDK remains
-        shell: pwsh
-        run: |
-          & "C:\Program Files\dotnet\dotnet.exe" --version
-          & "C:\Program Files\dotnet\dotnet.exe" --list-sdks
-
-          $sdksDir = "C:\Program Files\dotnet\sdk\8.0.408\Sdks"
-          Write-Host "Sdks dir exists: $(Test-Path $sdksDir)"
-          if (Test-Path $sdksDir) {
-            Get-ChildItem $sdksDir | ForEach-Object { Write-Host "  Sdk: $($_.Name)" }
-          }
+          dotnet workload list
 
       - name: Create global.json pinning .NET 8.0.408
         shell: pwsh
@@ -116,13 +97,13 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Restoring..."
-          & "C:\Program Files\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          dotnet restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
           Write-Host "Building..."
-          & "C:\Program Files\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:MSBuildSDKsPath="C:\Program Files\dotnet\sdk\8.0.408\Sdks" 2>&1 | Tee-Object -FilePath build.log
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d /p:MSBuildSDKsPath=$env:MSBuildSDKsPath 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {
@@ -148,7 +129,7 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Running tests..."
-          & "C:\Program Files\dotnet\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

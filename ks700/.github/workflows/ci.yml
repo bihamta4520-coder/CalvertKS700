@@ -26,6 +26,12 @@ jobs:
       - name: Install .NET 8 SDK (8.0.408) to controlled location
         shell: pwsh
         run: |
+          # Aggressively remove pre-installed .NET from PATH so MSBuild
+          # cannot resolve to C:\Program Files\dotnet SDKs
+          $preinstalled = "C:\Program Files\dotnet"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne $preinstalled }) -join ';'
+          echo "PATH after cleanup: $env:PATH"
+
           Write-Host "Installing .NET 8 SDK 8.0.408 to $env:DOTNET_INSTALL_DIR..."
           $installScript = "https://dot.net/v1/dotnet-install.ps1"
           $scriptPath = Join-Path $env:TEMP "dotnet-install.ps1"
@@ -69,12 +75,20 @@ jobs:
       - name: Restore dependencies
         shell: pwsh
         run: |
+          # Aggressively remove pre-installed .NET from PATH
+          $preinstalled = "C:\Program Files\dotnet"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne $preinstalled }) -join ';'
+
           Write-Host "Restoring..."
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
+          # Aggressively remove pre-installed .NET from PATH
+          $preinstalled = "C:\Program Files\dotnet"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne $preinstalled }) -join ';'
+
           Write-Host "Building..."
           # Force MSBuild to use our installed SDK's Sdks directory
           $env:MSBuildSDKsPath = "D:\dotnet\sdk\8.0.408\Sdks"
@@ -103,6 +117,10 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
+          # Aggressively remove pre-installed .NET from PATH
+          $preinstalled = "C:\Program Files\dotnet"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne $preinstalled }) -join ';'
+
           Write-Host "Running tests..."
           $env:MSBuildSDKsPath = "D:\dotnet\sdk\8.0.408\Sdks"
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"

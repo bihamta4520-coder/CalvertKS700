@@ -42,6 +42,10 @@ jobs:
           Get-Content install.log
           if ($exitCode -ne 0) { exit $exitCode }
 
+          # Persist DOTNET_ROOT at machine level so MSBuild picks it up
+          [System.Environment]::SetEnvironmentVariable("DOTNET_ROOT", $env:DOTNET_INSTALL_DIR, [System.EnvironmentVariableTarget]::Machine)
+          [System.Environment]::SetEnvironmentVariable("MSBuildSDKsPath", "$env:DOTNET_INSTALL_DIR\sdk\8.0.408\Sdks", [System.EnvironmentVariableTarget]::Machine)
+
           # Verify installation
           Write-Host "Verifying installation..."
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" --version

@@ -17,9 +17,7 @@ jobs:
 
     env:
       SOLUTION_FILE: CalvertKS700.sln
-      DOTNET_INSTALL_DIR: "D:\\dotnet"
-      DOTNET_ROOT: "D:\\dotnet"
-      DOTNET_MULTILEVEL_LOOKUP: "0"
+      DOTNET_INSTALL_DIR: D:\dotnet
 
     steps:
       - name: Checkout repository
@@ -43,40 +41,30 @@ jobs:
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" --version
           & "$env:DOTNET_INSTALL_DIR\dotnet.exe" --list-sdks
 
-          # Persist environment for subsequent steps
-          echo "DOTNET_ROOT=$env:DOTNET_INSTALL_DIR" >> $env:GITHUB_ENV
-          echo "$env:DOTNET_INSTALL_DIR" >> $env:GITHUB_PATH
-
       - name: Install Windows Desktop workload
         shell: pwsh
         run: |
-          Write-Host "Installing Windows Desktop workload on $env:DOTNET_ROOT..."
-          & "$env:DOTNET_ROOT\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
+          Write-Host "Installing Windows Desktop workload on $env:DOTNET_INSTALL_DIR..."
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           echo "Workload install exit code: $exitCode"
           Get-Content workload.log
           if ($exitCode -ne 0) { exit $exitCode }
 
           Write-Host "Installed workloads:"
-          & "$env:DOTNET_ROOT\dotnet.exe" workload list
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" workload list
 
       - name: Restore dependencies
         shell: pwsh
-        env:
-          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
-          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Restoring..."
-          & "$env:DOTNET_ROOT\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
-        env:
-          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
-          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Building..."
-          & "$env:DOTNET_ROOT\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {
@@ -100,12 +88,9 @@ jobs:
 
       - name: Run tests
         shell: pwsh
-        env:
-          DOTNET_ROOT: "${{ env.DOTNET_ROOT }}"
-          DOTNET_MULTILEVEL_LOOKUP: "${{ env.DOTNET_MULTILEVEL_LOOKUP }}"
         run: |
           Write-Host "Running tests..."
-          & "$env:DOTNET_ROOT\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          & "$env:DOTNET_INSTALL_DIR\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()

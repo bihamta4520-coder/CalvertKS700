@@ -22,7 +22,7 @@ jobs:
       - name: Setup .NET 9 SDK with Windows Desktop workload
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.100'
+          dotnet-version: '9.0'
           workloads: 'microsoft-net-sdk-windowsdesktop'
 
       - name: Verify SDK and workloads

@@ -24,30 +24,57 @@ jobs:
         run: |
           & "C:\Program Files\dotnet\dotnet.exe" --list-sdks
 
-      - name: Install Windows Desktop workload on pre-installed SDK
+      - name: Clean phantom SDK registry entries
         shell: pwsh
         run: |
-          Write-Host "Installing Windows Desktop workload on pre-installed .NET SDK..."
-          & "C:\Program Files\dotnet\dotnet.exe" workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
+          $regPath = "HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\sdk"
+          if (Test-Path $regPath) {
+            Get-ChildItem $regPath | ForEach-Object {
+              $version = $_.PSChildName
+              $sdkDir = "C:\Program Files\dotnet\sdk\$version"
+              if (-not (Test-Path $sdkDir)) {
+                Write-Host "Removing phantom registry entry for SDK $version"
+                Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.408'
+
+      - name: Install Windows Desktop workload
+        shell: pwsh
+        run: |
+          Write-Host "Installing Windows Desktop workload..."
+          dotnet workload install microsoft-net-sdk-windowsdesktop 2>&1 | Tee-Object -FilePath workload.log
           $exitCode = $LASTEXITCODE
           echo "Workload install exit code: $exitCode"
           Get-Content workload.log
           if ($exitCode -ne 0) { exit $exitCode }
 
           Write-Host "Installed workloads:"
-          & "C:\Program Files\dotnet\dotnet.exe" workload list
+          dotnet workload list
+
+      - name: Verify SDK
+        shell: pwsh
+        run: |
+          Write-Host "DOTNET_ROOT: $env:DOTNET_ROOT"
+          dotnet --version
+          dotnet --list-sdks
 
       - name: Restore dependencies
         shell: pwsh
         run: |
           Write-Host "Restoring..."
-          & "C:\Program Files\dotnet\dotnet.exe" restore ${{ env.SOLUTION_FILE }}
+          dotnet restore ${{ env.SOLUTION_FILE }}
 
       - name: Build solution
         shell: pwsh
         run: |
           Write-Host "Building..."
-          & "C:\Program Files\dotnet\dotnet.exe" build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
+          dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore -v d 2>&1 | Tee-Object -FilePath build.log
           $exitCode = $LASTEXITCODE
           echo "Build exit code: $exitCode"
           if ($exitCode -ne 0) {
@@ -73,7 +100,7 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "Running tests..."
-          & "C:\Program Files\dotnet\dotnet.exe" test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
+          dotnet test ${{ env.SOLUTION_FILE }} --configuration Release --no-build --logger "trx;LogFileName=test_results.trx" --logger "console;verbosity=normal"
 
       - name: Publish test results
         if: always()
